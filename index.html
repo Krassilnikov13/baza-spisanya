@@ -449,6 +449,7 @@ var state = {
   vvodViewDate: todayStr(),
   activeItemId: null,
   svodStatya: STATYI[0].key,
+  svodChipsScroll: 0,
   svodFrom: new Date(Date.now()-6*86400000).toISOString().slice(0,10),
   svodTo: todayStr(),
   svodChecked: {},
@@ -995,15 +996,16 @@ function renderSvod(){
 }
 
 function bindSvod(){
+  var chipsRow = document.getElementById('svodStatyaChips');
+  if(chipsRow){
+    chipsRow.scrollLeft = state.svodChipsScroll; // восстанавливаем при КАЖДОЙ перерисовке вкладки,
+    chipsRow.addEventListener('scroll', function(){ state.svodChipsScroll = chipsRow.scrollLeft; }); // а не только по клику — так надёжнее против любых причин re-render
+  }
   document.querySelectorAll('.chip[data-statya]').forEach(function(el){
     el.addEventListener('click', function(){
-      var chipsEl = document.getElementById('svodStatyaChips');
-      var scrollLeft = chipsEl ? chipsEl.scrollLeft : 0;
       state.svodStatya = el.getAttribute('data-statya');
       state.svodChecked = {}; // отметки актуальны только для текущей статьи
       render();
-      var newChipsEl = document.getElementById('svodStatyaChips');
-      if(newChipsEl) newChipsEl.scrollLeft = scrollLeft; // не сбрасываем прокрутку ленты статей
     });
   });
   var from = document.getElementById('svodFrom');
