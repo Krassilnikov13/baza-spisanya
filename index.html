@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="application-name" content="ЭТОБАЗА">
-<meta name="theme-color" content="#1F2A22">
+<meta name="theme-color" content="#2CAE6C">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-512.png">
 <style>
@@ -166,7 +166,7 @@
   }
   .seg button.sel{
     border-color:var(--accent); color:#fff; background:var(--accent);
-    box-shadow:0 0 0 2px rgba(47,111,79,.10);
+    box-shadow:0 0 0 2px rgba(44,174,108,.10);
   }
   .seg button.sel::after{content:" ✓"; font-weight:900;}
   .seg button[style*="--sc"]{ border-color:var(--sc); color:var(--sc); }
@@ -174,7 +174,7 @@
   .actions{display:flex; gap:10px; margin-top:6px;}
   .btn{ flex:1; padding:14px; border-radius:12px; border:none; font-size:15px; font-weight:800; cursor:pointer; }
   .btn.primary{background:var(--accent); color:#fff;}
-  .btn.primary:not(:disabled){box-shadow:0 6px 14px rgba(47,111,79,.18);}
+  .btn.primary:not(:disabled){box-shadow:0 6px 14px rgba(44,174,108,.18);}
   .btn.primary:active:not(:disabled){transform:scale(.99);}
   .btn.ghost{background:var(--bg); color:var(--ink-soft); border:1px solid var(--line);}
   .btn.danger{background:#FBEBE7; color:var(--warn);}
@@ -255,7 +255,7 @@
     font-weight:750;
   }
   nav.tabs button.active{
-    background:rgba(47,111,79,.08);
+    background:rgba(44,174,108,.08);
   }
 
   /* 3) Общая геометрия карточек и полей */
@@ -270,7 +270,7 @@
   .today-card{
     border-radius:16px;
     padding:13px 14px;
-    border:1px solid rgba(47,111,79,.07);
+    border:1px solid rgba(44,174,108,.07);
   }
   .item-list{gap:7px;}
   .item-row{
@@ -296,7 +296,7 @@
     width:32px;
     height:32px;
     font-size:22px;
-    box-shadow:0 2px 7px rgba(47,111,79,.15);
+    box-shadow:0 2px 7px rgba(44,174,108,.15);
   }
 
   /* 5) Bottom-sheet и кнопки — единая визуальная система */
@@ -323,7 +323,7 @@
     padding:12px 14px;
   }
   .btn.primary:not(:disabled){
-    box-shadow:0 4px 10px rgba(47,111,79,.14);
+    box-shadow:0 4px 10px rgba(44,174,108,.14);
   }
 
   /* 6) Сводные строки — чуть спокойнее. Цветные статьи НЕ переопределяем. */
@@ -394,7 +394,7 @@
   .card-stats .t{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--accent); margin-bottom:6px;}
   .card-stats .row{display:flex; justify-content:space-between; font-size:14px; padding:3px 0;}
   .card-stats .row b{white-space:nowrap;}
-  .card-stats .total{border-top:1px solid rgba(47,111,79,.2); margin-top:5px; padding-top:6px; font-weight:800;}
+  .card-stats .total{border-top:1px solid rgba(44,174,108,.2); margin-top:5px; padding-top:6px; font-weight:800;}
   .card-stats .none{font-size:13px; color:var(--ink-soft);}
   .hide-link{display:block; width:100%; margin-top:10px; border:none; background:none; color:var(--ink-soft); font-size:14px; font-weight:700; padding:10px; cursor:pointer; text-decoration:underline;}
   .hidden-head{margin:18px 0 8px; font-size:12.5px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-soft); cursor:pointer;}
@@ -423,7 +423,7 @@
   .an-col{flex:1; height:100%; display:flex; align-items:flex-end; justify-content:center; padding:0; border:none; background:none; cursor:pointer; min-width:0;}
   .an-col .fill{display:block; width:100%; max-width:24px; background:var(--accent); border-radius:4px 4px 0 0;}
   .an-col.sel .fill{background:var(--ink);}
-  .an-col.sel{background:rgba(47,111,79,.08); border-radius:4px 4px 0 0;}
+  .an-col.sel{background:rgba(44,174,108,.08); border-radius:4px 4px 0 0;}
   .an-col.zero .fill{height:3px !important; background:#B3492F; border-radius:0; max-width:24px;}
   .an-xaxis{display:flex; justify-content:space-between; margin:5px 0 0 22px; font-size:11.5px; color:var(--ink-soft);}
   .an-legend{font-size:12px; color:var(--ink-soft); margin-top:8px; display:flex; align-items:center; gap:6px;}
@@ -437,6 +437,70 @@
   .an-bar-fill{height:100%; background:var(--accent); border-radius:0 4px 4px 0;}
   .an-bar.muted .an-bar-fill{background:#B9C2BB;}
   .an-bar.muted .an-bar-name{color:var(--ink-soft);}
+  /* ---------- ТЕМА В СТИЛЕ iiko Inventory ----------
+     Зелёная шапка, белый лист со скруглением, светло-серые карточки без рамок. */
+  :root{
+    --brand:#2CAE6C;          /* шапка и кнопки */
+    --accent:#1F9A5B;         /* зелёный для текста и выделений на белом */
+    --accent-soft:#E7F6EE;
+    --success:#1F9A5B;
+    --success-soft:#E7F6EE;
+    --bg:#FFFFFF;
+    --surface:#FFFFFF;
+    --card:#F6F4F3;
+    --line:#E8E6E4;
+    --ink:#222326;
+    --ink-soft:#80838A;
+  }
+  .sticky-top{background:var(--brand); border-bottom:none; box-shadow:none;}
+  .sticky-top::after{content:''; display:block; height:18px; background:var(--bg); border-radius:22px 22px 0 0; margin-top:8px;}
+  .sticky-top header.topbar, .sticky-top nav.tabs{background:transparent;}
+  header.topbar.compact h1{color:#fff;}
+  header.topbar.compact .brand-mark{box-shadow:0 0 0 2px rgba(255,255,255,.35);}
+  .sticky-top .who-row .who, .sticky-top .who-row .who b, .sticky-top .who-row .logout{color:#fff;}
+  .sticky-top .who-row .who{opacity:.9;}
+  .sticky-top nav.tabs{padding-bottom:0;}
+  .sticky-top nav.tabs button{color:rgba(255,255,255,.78); background:transparent; border-radius:0; border-bottom:3px solid transparent;}
+  .sticky-top nav.tabs button.active{color:#fff; background:transparent; border-bottom:3px solid #fff;}
+  main{padding-top:4px;}
+
+  /* экран входа: зелёный верх, белый лист снизу */
+  #root > header.topbar:not(.compact){background:var(--brand); border-bottom:none; padding:34px 18px 40px; position:static;}
+  #root > header.topbar:not(.compact) h1{color:#fff;}
+  #root > header.topbar:not(.compact) .rule{background:#fff; opacity:.8;}
+  #root > header.topbar:not(.compact) .sub{color:rgba(255,255,255,.9);}
+  .login-wrap{background:var(--bg); border-radius:24px 24px 0 0; margin-top:-22px; position:relative; z-index:21;}
+  .login-user{background:var(--card); border-color:transparent;}
+  .login-user.sel{background:var(--accent-soft); border-color:var(--accent);}
+
+  /* поиск и чипы */
+  input.search{background:var(--bg); border:1px solid #DCDDE3; border-radius:14px;}
+  .chip{background:var(--card); border-color:transparent; color:var(--ink);}
+  .chip.active{background:var(--brand); border-color:var(--brand); color:#fff;}
+
+  /* карточки и списки — серые плашки без рамок, как зоны хранения в iiko */
+  .item-row, .sv-item, .an-card, .an-stat{background:var(--card); border:none; box-shadow:none; border-radius:16px;}
+  .sv-item.checked{background:var(--brand);}
+  .item-row.tappable .chev{color:#A0A3AA !important;}
+  .chev:not(.tappable .chev){background:var(--brand); color:#fff;}
+  .float-add{background:var(--brand) !important; color:#fff;}
+  .fav{background:var(--card); border-color:transparent;}
+  .today-card{background:var(--accent-soft); border:none;}
+  .card-props{border-color:var(--line);}
+  .an-bar-fill, .an-col .fill{background:var(--brand);}
+
+  /* кнопки */
+  .btn{border-radius:14px;}
+  .btn.primary{background:var(--brand); box-shadow:none !important;}
+  .btn.ghost{background:var(--card); border:none; color:var(--ink);}
+  .seg button{background:var(--bg);}
+  .seg button.sel{box-shadow:none;}
+  .qty-quick button, .date-quick button, .an-filter button{background:var(--bg); border-color:#DCDDE3; border-radius:12px;}
+  .qty-quick button:active{background:var(--accent-soft);}
+  .date-quick button.sel, .an-filter button.sel{background:var(--brand); border-color:var(--brand);}
+  .field input[type=text], .field input[type=number], .field input[type=date], .field select{background:var(--bg); border-color:#DCDDE3;}
+  .qty-input{border:1.5px solid #DCDDE3 !important;}
+  .qty-input:focus{outline:none; border-color:var(--brand) !important;}
 </style>
 </head>
 <body>
