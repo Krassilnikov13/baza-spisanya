@@ -352,7 +352,7 @@
   .who-row .logout{border:none; background:none; color:var(--ink-soft); font-size:13px; text-decoration:underline; padding:4px 0; cursor:pointer;}
   .author{color:var(--ink-soft); font-weight:400; font-size:12px;}
   /* ---------- ЧАСТЫЕ ТОВАРЫ ---------- */
-  .fav-title{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-soft); margin:2px 0 7px;}
+  .fav-title{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-soft); margin:16px 0 8px;}
   .fav-row{display:flex; flex-wrap:wrap; gap:7px; margin-bottom:14px;}
   .fav{border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:11px; padding:9px 12px; font-size:14px; font-weight:700; cursor:pointer; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .fav:active{background:var(--accent-soft); border-color:var(--accent);}
@@ -1081,12 +1081,7 @@ function renderVvod(){
   var headHtml = '';
   headHtml += '<div class="search-wrap">'+searchIconSvg()+'<input class="search" id="vvodSearch" placeholder="Найти товар…" value="'+esc(state.vvodQuery)+'"></div>';
 
-  headHtml += '<div class="chips">';
-  headHtml += '<div class="chip'+(state.vvodCat==="Все"?" active":"")+'" data-cat="Все">Все</div>';
-  CATEGORIES.forEach(function(c){
-    headHtml += '<div class="chip'+(state.vvodCat===c?" active":"")+'" data-cat="'+esc(c)+'">'+esc(capFirst(c))+'</div>';
-  });
-  headHtml += '</div>';
+  // категории убраны: на кухне все ищут через поиск
 
   // «Часто списываешь»: позиции, которые этот человек чаще всего вносил за 60 дней
   if(!isSearching && state.vvodCat==="Все"){
