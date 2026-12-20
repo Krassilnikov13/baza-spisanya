@@ -352,6 +352,25 @@
   .who-row .logout{border:none; background:none; color:var(--ink-soft); font-size:13px; text-decoration:underline; padding:4px 0; cursor:pointer;}
   .author{color:var(--ink-soft); font-weight:400; font-size:12px;}
 
+  /* ---------- КАРТОЧКА ПОЗИЦИИ ---------- */
+  .item-row.tappable{cursor:pointer;}
+  .item-row.tappable .chev{background:none !important; box-shadow:none !important; color:var(--ink-soft) !important; font-size:24px; font-weight:400;}
+  .item-row.is-hidden{opacity:.55;}
+  .badge.hid{background:#EEE; color:var(--ink-soft);}
+  .card-props{border:1px solid var(--line); border-radius:12px; margin-bottom:14px; overflow:hidden;}
+  .card-props .pr{display:flex; justify-content:space-between; gap:10px; padding:9px 12px; font-size:14px; border-top:1px solid var(--line);}
+  .card-props .pr:first-child{border-top:none;}
+  .card-props .pr span:first-child{color:var(--ink-soft);}
+  .card-props .pr span:last-child{font-weight:700; text-align:right;}
+  .card-stats{background:var(--accent-soft); border-radius:12px; padding:11px 12px; margin-bottom:14px;}
+  .card-stats .t{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--accent); margin-bottom:6px;}
+  .card-stats .row{display:flex; justify-content:space-between; font-size:14px; padding:3px 0;}
+  .card-stats .row b{white-space:nowrap;}
+  .card-stats .total{border-top:1px solid rgba(47,111,79,.2); margin-top:5px; padding-top:6px; font-weight:800;}
+  .card-stats .none{font-size:13px; color:var(--ink-soft);}
+  .hide-link{display:block; width:100%; margin-top:10px; border:none; background:none; color:var(--ink-soft); font-size:14px; font-weight:700; padding:10px; cursor:pointer; text-decoration:underline;}
+  .hidden-head{margin:18px 0 8px; font-size:12.5px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-soft); cursor:pointer;}
+
 </style>
 </head>
 <body>
@@ -476,7 +495,9 @@ var state = {
   tovaryQuery: "",
   showAddForm: false,
   users: [],
-  svodAuthor: "Все"
+  svodAuthor: "Все",
+  cardItemId: null,
+  showHiddenNom: false
 };
 
 var toastTimer = null;
@@ -652,7 +673,7 @@ async function loadData(silent){
   // (например, открыт календарь <input type="date"> — пересоздание DOM тут же его закроет)
   var activeTag = document.activeElement ? document.activeElement.tagName : "";
   var fieldFocused = activeTag==="INPUT" || activeTag==="SELECT" || activeTag==="TEXTAREA";
-  if(!state.activeItemId && !state.showAddForm && !confirmState && !fieldFocused){ render(); }
+  if(!state.activeItemId && !state.showAddForm && !state.cardItemId && !confirmState && !fieldFocused){ render(); }
 }
 
 // автообновление раз в 8 секунд — приближение к «реальному времени»
@@ -668,6 +689,8 @@ function typeBadgeLabel(type){
   if(type==="блюдо") return "Блюдо";
   return "Товар";
 }
+
+function isHiddenNom(n){ var h = String(n && n.hidden || '').trim().toLowerCase(); return h==='да' || h==='true'; }
 
 function findNom(id){
   for(var i=0;i<state.nomenclature.length;i++){ if(state.nomenclature[i].id===id) return state.nomenclature[i]; }
@@ -744,6 +767,7 @@ function render(){
 
   if(state.activeItemId){ renderEntrySheet(); }
   if(state.showAddForm){ renderAddSheet(); }
+  if(state.cardItemId){ renderCardSheet(); }
   if(confirmState){ renderConfirmSheet(); }
 }
 
@@ -754,6 +778,7 @@ function bindTabButtons(){
       state.tab = b.getAttribute('data-tab');
       state.activeItemId = null;
       state.showAddForm = false;
+      state.cardItemId = null;
       render();
     });
   });
@@ -766,7 +791,7 @@ function searchIconSvg(){
 }
 
 function filteredNomenclature(){
-  var list = state.nomenclature;
+  var list = state.nomenclature.filter(function(n){ return !isHiddenNom(n); });
   if(state.vvodCat!=="Все") list = list.filter(function(n){ return n.category===state.vvodCat; });
   var q = state.vvodQuery.trim().toLowerCase();
   if(q) list = list.filter(function(n){ return n.name.toLowerCase().indexOf(q)>=0; });
@@ -1282,25 +1307,41 @@ function bindProcessed(){
 
 /* ---------- TOVARY TAB (nomenclature management) ---------- */
 
+function tovaryRowHtml(item){
+  var hidden = isHiddenNom(item);
+  var html = '<div class="item-row tappable'+(hidden?' is-hidden':'')+'" data-card="'+esc(item.id)+'">';
+  html += '<div class="item-main"><div class="item-name">'+esc(item.name)+'</div><div class="item-meta">';
+  html += '<span class="badge '+typeBadgeClass(item.type)+'">'+typeBadgeLabel(item.type)+'</span>';
+  html += '<span class="badge cat">'+esc(capFirst(item.category))+'</span>';
+  if(item.code){ html += '<span class="badge code">№'+esc(item.code)+'</span>'; }
+  if(hidden){ html += '<span class="badge hid">Скрыт</span>'; }
+  else { html += '<span class="stTag '+stCls(item.defaultStatya)+'">'+esc(item.defaultStatya)+'</span>'; }
+  html += '</div></div><div class="chev" aria-hidden="true">›</div></div>';
+  return html;
+}
+
 function renderTovary(){
   var q = state.tovaryQuery.trim().toLowerCase();
   var list = state.nomenclature;
   if(q) list = list.filter(function(n){ return n.name.toLowerCase().indexOf(q)>=0; });
+  var visible = list.filter(function(n){ return !isHiddenNom(n); });
+  var hidden = isAdmin() ? list.filter(isHiddenNom) : [];
 
   var html = '';
   html += '<div class="search-wrap">'+searchIconSvg()+'<input class="search" id="tovarySearch" placeholder="Найти в базе…" value="'+esc(state.tovaryQuery)+'"></div>';
   html += '<div class="item-list">';
-  list.forEach(function(item){
-    html += '<div class="item-row" style="cursor:default">';
-    html += '<div class="item-main"><div class="item-name">'+esc(item.name)+'</div><div class="item-meta">';
-    html += '<span class="badge '+typeBadgeClass(item.type)+'">'+typeBadgeLabel(item.type)+'</span>';
-    html += '<span class="badge cat">'+esc(capFirst(item.category))+'</span>';
-    if(item.code){ html += '<span class="badge code">№'+esc(item.code)+'</span>'; }
-    html += '<span class="stTag '+stCls(item.defaultStatya)+'">'+esc(item.defaultStatya)+'</span></div></div>';
-    html += '<button class="btn danger" data-remove="'+item.id+'" style="flex:0 0 auto;padding:8px 12px;font-size:12px">Удалить</button>';
-    html += '</div>';
-  });
+  visible.forEach(function(item){ html += tovaryRowHtml(item); });
+  if(visible.length===0){ html += '<div class="empty-state"><div class="big">🔍</div>Ничего не нашлось</div>'; }
   html += '</div>';
+  if(hidden.length){
+    html += '<div class="hidden-head" id="toggleHiddenNom">Скрытые позиции · '+hidden.length+' '+(state.showHiddenNom?'▲':'▼')+'</div>';
+    if(state.showHiddenNom){
+      html += '<div class="item-list">';
+      hidden.forEach(function(item){ html += tovaryRowHtml(item); });
+      html += '</div>';
+    }
+  }
+  html += '<div style="height:70px"></div>'; // чтобы кнопка «+» не закрывала последнюю позицию
   html += '<button class="float-add" id="openAddForm">+</button>';
   return html;
 }
@@ -1319,35 +1360,111 @@ function bindTovary(){
       s2.setSelectionRange(caretPos, caretPos);
     });
   }
-  document.querySelectorAll('[data-remove]').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      var id = btn.getAttribute('data-remove');
-      var n = findNom(id);
-      openConfirm({
-        title: 'Удалить товар из базы?',
-        text: n ? n.name : 'Товар будет удалён из общей базы для всех устройств',
-        onConfirm: function(){ deleteNomenclature(id); }
-      });
+  document.querySelectorAll('[data-card]').forEach(function(el){
+    el.addEventListener('click', function(){
+      state.cardItemId = el.getAttribute('data-card');
+      renderCardSheet();
     });
   });
+  var th = document.getElementById('toggleHiddenNom');
+  if(th) th.addEventListener('click', function(){ state.showHiddenNom = !state.showHiddenNom; render(); });
   var addBtn = document.getElementById('openAddForm');
   if(addBtn) addBtn.addEventListener('click', function(){ state.showAddForm = true; render(); });
 }
 
-async function deleteNomenclature(id){
+/* ---------- КАРТОЧКА ПОЗИЦИИ ---------- */
+
+function renderCardSheet(){
+  var item = findNom(state.cardItemId);
+  if(!item){ state.cardItemId = null; return; }
+  var stale = document.getElementById('cardOverlay');
+  if(stale) stale.remove();
+  var hidden = isHiddenNom(item);
+  var typeLabel = item.type==="пф" ? "Полуфабрикат" : (item.type==="блюдо" ? "Блюдо" : "Товар");
+
+  // списания за текущий месяц, по статьям
+  var month = todayStr().slice(0,7);
+  var months = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+  var byStatya = {}, total = 0;
+  state.records.forEach(function(r){
+    if(r.nomenclatureId!==item.id || String(r.date).slice(0,7)!==month) return;
+    byStatya[r.statya] = (byStatya[r.statya]||0) + r.qty;
+    total += r.qty;
+  });
+
+  var html = '<div class="overlay" id="cardOverlay"><div class="sheet">';
+  html += '<h2>'+esc(item.name)+'</h2>';
+  html += '<div class="sub2">'+typeLabel+(hidden?' · скрыт из списка':'')+'</div>';
+  html += '<div class="card-props">';
+  html += '<div class="pr"><span>Категория</span><span>'+esc(capFirst(item.category))+'</span></div>';
+  html += '<div class="pr"><span>Единица</span><span>'+esc(item.unit)+'</span></div>';
+  html += '<div class="pr"><span>Код iiko</span><span>'+(item.code?'№'+esc(item.code):'—')+'</span></div>';
+  html += '<div class="pr"><span>Статья по умолчанию</span><span>'+esc(item.defaultStatya||'—')+'</span></div>';
+  html += '</div>';
+
+  html += '<div class="card-stats"><div class="t">Списано за '+months[parseInt(month.slice(5),10)-1]+'</div>';
+  var keys = Object.keys(byStatya);
+  if(!keys.length){
+    html += '<div class="none">В этом месяце не списывали</div>';
+  }else{
+    STATYI.forEach(function(st){
+      if(byStatya[st.key]) html += '<div class="row"><span><span class="stTag '+st.cls+'">'+esc(st.key)+'</span></span><b>'+numFmt(byStatya[st.key])+' '+esc(item.unit)+'</b></div>';
+    });
+    if(keys.length>1) html += '<div class="row total"><span>Всего</span><b>'+numFmt(total)+' '+esc(item.unit)+'</b></div>';
+  }
+  html += '</div>';
+
+  html += '<div class="actions"><button class="btn ghost" id="cardClose">Закрыть</button></div>';
+  if(isAdmin()){
+    html += '<button class="hide-link" id="cardHide">'+(hidden?'Вернуть в список для ввода':'Скрыть из списка для ввода')+'</button>';
+  }
+  html += '</div></div>';
+
+  var wrap = document.createElement('div');
+  wrap.innerHTML = html;
+  document.body.appendChild(wrap.firstChild);
+  animateOverlayIn('cardOverlay');
+
+  document.getElementById('cardOverlay').addEventListener('click', function(e){ if(e.target.id==='cardOverlay') closeCardSheet(); });
+  document.getElementById('cardClose').addEventListener('click', closeCardSheet);
+  var hb = document.getElementById('cardHide');
+  if(hb) hb.addEventListener('click', function(){
+    if(hidden){ closeCardSheet(function(){ setNomHidden(item.id, false); }); return; }
+    var id = item.id;
+    animateOverlayOut('cardOverlay', function(){
+      state.cardItemId = null;
+      openConfirm({
+        title: 'Скрыть «'+item.name+'»?',
+        text: 'Позиция пропадёт из списка для ввода у всех. Старые списания останутся. Вернуть можно в «Товарах» → «Скрытые».',
+        okLabel: 'Скрыть',
+        onConfirm: function(){ setNomHidden(id, true); }
+      });
+    });
+  });
+}
+
+function closeCardSheet(cb){
+  animateOverlayOut('cardOverlay', function(){
+    state.cardItemId = null;
+    if(cb) cb();
+  });
+}
+
+async function setNomHidden(id, hidden){
   var prev = state.nomenclature;
-  state.nomenclature = state.nomenclature.filter(function(n){ return n.id!==id; });
+  state.nomenclature = state.nomenclature.map(function(n){ return n.id===id ? Object.assign({}, n, {hidden: hidden?'да':''}) : n; });
   render();
   pendingMutations++;
   try{
-    var res = await api('removeNomenclature', {id: id});
-    if(res && res.error) throw new Error(res.error);
-    showToast("Товар удалён из базы");
+    var res = await api('setHidden', {id: id, hidden: hidden});
+    if(res && res.error) throw new Error(res.message || res.error);
+    showToast(hidden ? 'Позиция скрыта' : 'Позиция снова в списке');
   }catch(e){
     console.error(e);
+    if(e.message==='auth') return;
     state.nomenclature = prev;
     render();
-    showToast("Не удалось удалить — проверь связь");
+    showToast(e.message && e.message!=='Failed to fetch' ? e.message : 'Не получилось — проверь связь');
   } finally {
     pendingMutations--;
   }

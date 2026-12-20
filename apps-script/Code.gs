@@ -9,7 +9,8 @@
  */
 
 var NOM_SHEET = 'Номенклатура';
-var NOM_HEADERS = ['id', 'name', 'category', 'unit', 'defaultStatya', 'type', 'code'];
+// hidden: "да" — позиция скрыта из списка для ввода, но её старые списания остаются с названием
+var NOM_HEADERS = ['id', 'name', 'category', 'unit', 'defaultStatya', 'type', 'code', 'hidden'];
 var REC_SHEET = 'Записи';
 var REC_HEADERS = ['id', 'nomenclatureId', 'statya', 'date', 'qty', 'status', 'createdAt', 'author'];
 var USR_SHEET = 'Пользователи';
@@ -66,7 +67,8 @@ function handleApi_(action, payload, token) {
       else if (action === 'getData') result = getData(user);
       else if (user.role === 'buh' && action !== 'markProcessed') result = { error: 'forbidden', message: 'Нет доступа' };
       else if (action === 'addNomenclature') result = addNomenclature(payload);
-      else if (action === 'removeNomenclature') result = removeNomenclature(payload.id);
+      else if (action === 'setHidden') result = user.role === 'admin' ? setHidden(payload.id, payload.hidden) : { error: 'forbidden', message: 'Скрывать позиции может только админ' };
+      else if (action === 'removeNomenclature') result = user.role === 'admin' ? removeNomenclature(payload.id) : { error: 'forbidden', message: 'Удалять позиции может только админ' };
       else if (action === 'addRecord') result = addRecord(payload, user);
       else if (action === 'deleteRecord') result = deleteRecord(payload.id, user);
       else if (action === 'markProcessed') result = markProcessed(payload.ids || []);
@@ -241,6 +243,17 @@ function addNomenclature(item) {
     var sh = getSheet_(NOM_SHEET, NOM_HEADERS);
     sh.appendRow([item.id, item.name, item.category, item.unit, item.defaultStatya, item.type, item.code || '']);
     return true;
+  });
+}
+
+function setHidden(id, hidden) {
+  return withLock_(function(){
+    var sh = getSheet_(NOM_SHEET, NOM_HEADERS);
+    var vals = sh.getDataRange().getValues();
+    for (var i = 1; i < vals.length; i++) {
+      if (vals[i][0] === id) { sh.getRange(i + 1, 8).setValue(hidden ? 'да' : ''); return true; } // колонка 8 = hidden
+    }
+    return { error: 'not_found', message: 'Позиция не найдена' };
   });
 }
 
