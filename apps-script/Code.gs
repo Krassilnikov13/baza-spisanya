@@ -13,7 +13,10 @@ var NOM_HEADERS = ['id', 'name', 'category', 'unit', 'defaultStatya', 'type', 'c
 var REC_SHEET = 'Записи';
 var REC_HEADERS = ['id', 'nomenclatureId', 'statya', 'date', 'qty', 'status', 'createdAt', 'author'];
 var USR_SHEET = 'Пользователи';
-// role: admin — может всё, в т.ч. удалять чужие записи; cook — обычный пользователь.
+// role (можно писать по-русски):
+//   admin / админ         — видит всё, может удалять чужие записи
+//   buh / бухгалтер       — только вкладки «Для бухгалтера» и «Проведено»
+//   cook / повар (или пусто) — ввод списаний, удаляет только свои записи
 // active: пусто или "да" — работает; "нет" — вход закрыт (уволился и т.п.)
 var USR_HEADERS = ['name', 'pin', 'role', 'active'];
 
@@ -61,6 +64,7 @@ function handleApi_(action, payload, token) {
         result = { error: 'auth' };
       }
       else if (action === 'getData') result = getData(user);
+      else if (user.role === 'buh' && action !== 'markProcessed') result = { error: 'forbidden', message: 'Нет доступа' };
       else if (action === 'addNomenclature') result = addNomenclature(payload);
       else if (action === 'removeNomenclature') result = removeNomenclature(payload.id);
       else if (action === 'addRecord') result = addRecord(payload, user);
@@ -129,11 +133,18 @@ function readUsers_() {
     out.push({
       name: name,
       pin: String(vals[i][1] || '').trim(),
-      role: String(vals[i][2] || '').trim().toLowerCase() === 'admin' ? 'admin' : 'cook',
+      role: normRole_(vals[i][2]),
       active: active !== 'нет' && active !== 'no'
     });
   }
   return out;
+}
+
+function normRole_(v) {
+  v = String(v || '').trim().toLowerCase();
+  if (v === 'admin' || v === 'админ') return 'admin';
+  if (v === 'buh' || v === 'бухгалтер') return 'buh';
+  return 'cook';
 }
 
 function findUser_(name) {
@@ -304,10 +315,21 @@ function seedIfEmpty_() {
 
 // ---------- ЗАПУСТИТЬ ОДИН РАЗ РУКАМИ ИЗ РЕДАКТОРА ----------
 // Создаёт лист "Пользователи" (если его нет) и колонку "author" в "Записях".
+// Если лист пустой — вписывает туда START_USERS. Уже заполненный лист не трогает.
+// PIN-коды сюда вписываются только в редакторе Apps Script, в репозиторий их не коммитить.
+var START_USERS = [
+  // ['Имя', 'PIN', 'admin | buh | cook']
+];
+
 function setupUsers() {
   var usr = getSheet_(USR_SHEET, USR_HEADERS);
   usr.getRange('B:B').setNumberFormat('@'); // PIN как текст, иначе "0123" превратится в 123
+  if (usr.getLastRow() <= 1 && START_USERS.length) {
+    usr.getRange(2, 1, START_USERS.length, 4).setValues(START_USERS.map(function (u) {
+      return [u[0], String(u[1]), u[2], 'да'];
+    }));
+  }
   getSheet_(REC_SHEET, REC_HEADERS);
   secret_();
-  Logger.log('Готово. Впиши людей в лист "' + USR_SHEET + '": имя, PIN, роль (admin или cook).');
+  Logger.log('Готово. Пользователей в листе "' + USR_SHEET + '": ' + (usr.getLastRow() - 1));
 }

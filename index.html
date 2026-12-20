@@ -500,6 +500,8 @@ var AUTH_KEY = 'baza_auth_v1';
 var auth = null; // {token, user:{name, role}}
 try{ auth = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); }catch(e){ auth = null; }
 function isAdmin(){ return !!(auth && auth.user && auth.user.role==='admin'); }
+function isBuh(){ return !!(auth && auth.user && auth.user.role==='buh'); }
+function allowedTabs(){ return isBuh() ? ['svod','processed'] : ['vvod','svod','processed','tovary']; }
 function myName(){ return auth && auth.user ? auth.user.name : ''; }
 function canDelete(r){ return isAdmin() || (r.author && r.author===myName()); }
 
@@ -712,12 +714,14 @@ function render(){
   var html = '';
   html += '<header class="topbar"><div class="brand-row"><img class="brand-mark" src="icon-512.png" alt="">'+
     '<h1>ЭТОБАЗА</h1></div><span class="rule"></span><div class="sub">Списания · Olly Pub &amp; Breakfast</div>'+
-    '<div class="who-row"><div class="who">Вошёл: <b>'+esc(myName())+'</b>'+(isAdmin()?' · админ':'')+'</div><button class="logout" id="logoutBtn">Выйти</button></div></header>';
+    '<div class="who-row"><div class="who">Вошёл: <b>'+esc(myName())+'</b>'+(isAdmin()?' · админ':(isBuh()?' · бухгалтер':''))+'</div><button class="logout" id="logoutBtn">Выйти</button></div></header>';
+  var tabs = allowedTabs();
+  if(tabs.indexOf(state.tab)===-1) state.tab = tabs[0];
+  var tabNames = {vvod:'Ввод', svod:'Для бухгалтера', processed:'Проведено', tovary:'Товары'};
   html += '<nav class="tabs">';
-  html += '<button data-tab="vvod" class="'+(state.tab==="vvod"?"active":"")+'">Ввод</button>';
-  html += '<button data-tab="svod" class="'+(state.tab==="svod"?"active":"")+'">Для бухгалтера</button>';
-  html += '<button data-tab="processed" class="'+(state.tab==="processed"?"active":"")+'">Проведено</button>';
-  html += '<button data-tab="tovary" class="'+(state.tab==="tovary"?"active":"")+'">Товары</button>';
+  tabs.forEach(function(t){
+    html += '<button data-tab="'+t+'" class="'+(state.tab===t?"active":"")+'">'+tabNames[t]+'</button>';
+  });
   html += '</nav>';
   html += '<main id="main"></main>';
   root.innerHTML = html;
