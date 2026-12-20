@@ -351,6 +351,29 @@
   .who-row .who b{color:var(--ink);}
   .who-row .logout{border:none; background:none; color:var(--ink-soft); font-size:13px; text-decoration:underline; padding:4px 0; cursor:pointer;}
   .author{color:var(--ink-soft); font-weight:400; font-size:12px;}
+  /* ---------- ЧАСТЫЕ ТОВАРЫ ---------- */
+  .fav-title{font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-soft); margin:2px 0 7px;}
+  .fav-row{display:flex; flex-wrap:wrap; gap:7px; margin-bottom:14px;}
+  .fav{border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:11px; padding:9px 12px; font-size:14px; font-weight:700; cursor:pointer; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .fav:active{background:var(--accent-soft); border-color:var(--accent);}
+
+  /* ---------- БЫСТРЫЙ ВВОД КОЛИЧЕСТВА И ДАТЫ ---------- */
+  .qty-quick, .date-quick{display:flex; gap:6px; margin-top:8px;}
+  .qty-quick button, .date-quick button{flex:1; padding:10px 0; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font-size:14px; font-weight:800; cursor:pointer;}
+  .qty-quick button:active{background:var(--accent-soft);}
+  .qty-quick .clr{flex:1.3; color:var(--ink-soft); font-weight:700;}
+  .date-quick button.sel{background:var(--accent); border-color:var(--accent); color:#fff;}
+
+  /* ---------- ЗАКРЕПЛЁННАЯ ШАПКА + ВКЛАДКИ ---------- */
+  .sticky-top{position:sticky; top:0; z-index:20; background:var(--bg); border-bottom:1px solid var(--line); box-shadow:0 4px 12px rgba(31,42,34,.05); padding-top:env(safe-area-inset-top);}
+  .sticky-top header.topbar{position:static; border-bottom:none;}
+  .sticky-top nav.tabs{position:static; top:auto; padding-top:4px;}
+  header.topbar.compact{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 14px 2px;}
+  header.topbar.compact .brand-mark{width:26px; height:26px; border-radius:7px;}
+  header.topbar.compact h1{font-size:20px;}
+  header.topbar.compact .who-row{margin-top:0; gap:12px;}
+  header.topbar.compact .who{font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  nav.tabs button{white-space:nowrap;}
   .sv-item .by{color:var(--ink-soft); font-weight:500; font-size:12px; margin-top:2px;}
 
   /* ---------- КАРТОЧКА ПОЗИЦИИ ---------- */
@@ -463,7 +486,10 @@ function recomputeCategories(){
   if(CATEGORIES.indexOf(addState.category) === -1){ addState.category = CATEGORIES[0]; }
 }
 
-function todayStr(){ return new Date().toISOString().slice(0,10); }
+// дата по местному времени телефона: с 00:00 до 05:00 раньше считалось «вчера» (Гринвич)
+function localDateStr(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function todayStr(){ return localDateStr(new Date()); }
+function daysAgoStr(n){ var d = new Date(); d.setDate(d.getDate()-n); return localDateStr(d); }
 function fmtDate(iso){
   if(!iso) return '';
   var p = iso.split('-');
@@ -486,10 +512,10 @@ var state = {
   activeItemId: null,
   svodStatya: STATYI[0].key,
   svodChipsScroll: 0,
-  svodFrom: new Date(Date.now()-6*86400000).toISOString().slice(0,10),
+  svodFrom: daysAgoStr(6),
   svodTo: todayStr(),
   svodChecked: {},
-  processedFrom: new Date(Date.now()-13*86400000).toISOString().slice(0,10),
+  processedFrom: daysAgoStr(13),
   processedTo: todayStr(),
   svodShowProcessed: false,
   svodGroupByDay: false,
@@ -735,17 +761,18 @@ function render(){
     return;
   }
   var html = '';
-  html += '<header class="topbar"><div class="brand-row"><img class="brand-mark" src="icon-512.png" alt="">'+
-    '<h1>ЭТОБАЗА</h1></div><span class="rule"></span><div class="sub">Списания · Olly Pub &amp; Breakfast</div>'+
-    '<div class="who-row"><div class="who">Вошёл: <b>'+esc(myName())+'</b>'+(isAdmin()?' · админ':(isBuh()?' · бухгалтер':''))+'</div><button class="logout" id="logoutBtn">Выйти</button></div></header>';
+  // шапка и вкладки — один закреплённый блок: при прокрутке длинного списка вкладки всегда под рукой
+  html += '<div class="sticky-top"><header class="topbar compact"><div class="brand-row"><img class="brand-mark" src="icon-512.png" alt="">'+
+    '<h1>ЭТОБАЗА</h1></div>'+
+    '<div class="who-row"><div class="who"><b>'+esc(myName())+'</b>'+(isAdmin()?' · админ':(isBuh()?' · бухгалтер':''))+'</div><button class="logout" id="logoutBtn">Выйти</button></div></header>';
   var tabs = allowedTabs();
   if(tabs.indexOf(state.tab)===-1) state.tab = tabs[0];
-  var tabNames = {vvod:'Ввод', svod:'Для бухгалтера', processed:'Проведено', tovary:'Товары'};
+  var tabNames = {vvod:'Ввод', svod:'Бухгалтеру', processed:'Проведено', tovary:'Товары'};
   html += '<nav class="tabs">';
   tabs.forEach(function(t){
     html += '<button data-tab="'+t+'" class="'+(state.tab===t?"active":"")+'">'+tabNames[t]+'</button>';
   });
-  html += '</nav>';
+  html += '</nav></div>';
   html += '<main id="main"></main>';
   root.innerHTML = html;
 
@@ -815,6 +842,16 @@ function renderVvod(){
   });
   headHtml += '</div>';
 
+  // «Часто списываешь»: позиции, которые этот человек чаще всего вносил за 60 дней
+  if(!isSearching && state.vvodCat==="Все"){
+    var fav = frequentItems(8);
+    if(fav.length){
+      headHtml += '<div class="fav-title">Часто списываешь</div><div class="fav-row">';
+      fav.forEach(function(n){ headHtml += '<button class="fav" data-item="'+esc(n.id)+'">'+esc(n.name)+'</button>'; });
+      headHtml += '</div>';
+    }
+  }
+
   var cardHtml = '';
   cardHtml += '<div class="today-card"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px">';
   cardHtml += '<div class="t" style="margin-bottom:0">'+(isToday?"Списано сегодня":"Списано за дату")+'</div>';
@@ -857,6 +894,27 @@ function renderVvod(){
   return isSearching ? (headHtml + listHtml + cardHtml) : (headHtml + cardHtml + listHtml);
 }
 
+function frequentItems(limit){
+  var since = daysAgoStr(60);
+  function count(mineOnly){
+    var c = {};
+    state.records.forEach(function(r){
+      if(r.date < since) return;
+      if(mineOnly && r.author !== myName()) return;
+      c[r.nomenclatureId] = (c[r.nomenclatureId]||0) + 1;
+    });
+    return c;
+  }
+  var c = count(true);
+  if(Object.keys(c).length < 4) c = count(false); // своих записей пока мало — берём по всей кухне
+  return Object.keys(c)
+    .map(function(id){ return {n:findNom(id), k:c[id]}; })
+    .filter(function(x){ return x.n && !isHiddenNom(x.n); })
+    .sort(function(a,b){ return b.k-a.k; })
+    .slice(0, limit)
+    .map(function(x){ return x.n; });
+}
+
 function numFmt(n){
   n = Math.round(n*1000)/1000;
   return n.toString().replace(".", ",");
@@ -889,7 +947,7 @@ function bindVvod(){
       render();
     });
   }
-  document.querySelectorAll('.item-row[data-item]').forEach(function(el){
+  document.querySelectorAll('.item-row[data-item], .fav[data-item]').forEach(function(el){
     el.addEventListener('click', function(){
       state.activeItemId = el.getAttribute('data-item');
       render();
@@ -989,7 +1047,11 @@ function renderEntrySheet(){
   html += '<div class="sub2">'+esc(capFirst(item.category))+' · '+typeLabelLower+(item.code?(' · №'+esc(item.code)):'')+'</div>';
 
   html += '<div class="field"><label>Количество, '+esc(item.unit)+'</label>';
-  html += '<input type="number" inputmode="decimal" class="qty-input" id="entryQty" placeholder="0" value="'+esc(entryState.qty)+'"></div>';
+  html += '<input type="number" inputmode="decimal" class="qty-input" id="entryQty" placeholder="0" value="'+esc(entryState.qty)+'">';
+  var steps = item.unit==="шт" ? [1,2,5,10] : [0.1,0.5,1,2,5];
+  html += '<div class="qty-quick">';
+  steps.forEach(function(v){ html += '<button type="button" data-add="'+v+'">+'+numFmt(v)+'</button>'; });
+  html += '<button type="button" class="clr" data-add="0">Сброс</button></div></div>';
 
   html += '<div class="field"><label>Статья списания</label><div class="seg">';
   STATYI.forEach(function(s){
@@ -997,7 +1059,13 @@ function renderEntrySheet(){
   });
   html += '</div></div>';
 
-  html += '<div class="field"><label>Дата</label><input type="date" id="entryDate" value="'+entryState.date+'"></div>';
+  var dToday = todayStr(), dYest = daysAgoStr(1);
+  var other = entryState.date!==dToday && entryState.date!==dYest;
+  html += '<div class="field"><label>Дата</label><div class="date-quick">';
+  html += '<button type="button" data-date="'+dToday+'" class="'+(entryState.date===dToday?'sel':'')+'">Сегодня</button>';
+  html += '<button type="button" data-date="'+dYest+'" class="'+(entryState.date===dYest?'sel':'')+'">Вчера</button>';
+  html += '<button type="button" id="dateOther" class="'+(other?'sel':'')+'">'+(other?fmtDate(entryState.date):'Другая…')+'</button>';
+  html += '</div><input type="date" id="entryDate" value="'+entryState.date+'" style="'+(other?'':'display:none;')+'margin-top:8px"></div>';
 
   html += '<div class="actions"><button class="btn ghost" id="entryCancel">Отмена</button>';
   var saveLabel = (entryState.qty && parseFloat(entryState.qty)>0) ? ('Списать '+numFmt(parseFloat(entryState.qty))+' '+item.unit) : 'Списать';
@@ -1021,6 +1089,45 @@ function renderEntrySheet(){
   });
   document.getElementById('entryDate').addEventListener('change', function(e){ entryState.date = e.target.value; });
   document.getElementById('entryDate').addEventListener('input', function(e){ entryState.date = e.target.value; });
+
+  function refreshSave(){
+    var saveBtn = document.getElementById('entrySave');
+    var q = parseFloat(entryState.qty);
+    saveBtn.disabled = !entryState.qty || !(q>0) || !entryState.statya;
+    saveBtn.textContent = (q>0) ? ('Списать '+numFmt(q)+' '+item.unit) : 'Списать';
+  }
+  document.querySelectorAll('#entryOverlay [data-add]').forEach(function(b){
+    b.addEventListener('click', function(){
+      var add = parseFloat(b.getAttribute('data-add'));
+      var cur = parseFloat(entryState.qty) || 0;
+      var v = add===0 ? 0 : Math.round((cur+add)*1000)/1000;
+      entryState.qty = v ? String(v) : "";
+      document.getElementById('entryQty').value = entryState.qty;
+      refreshSave();
+    });
+  });
+  var dateInput = document.getElementById('entryDate');
+  document.querySelectorAll('#entryOverlay [data-date]').forEach(function(b){
+    b.addEventListener('click', function(){
+      entryState.date = b.getAttribute('data-date');
+      dateInput.value = entryState.date;
+      dateInput.style.display = 'none';
+      document.querySelectorAll('#entryOverlay .date-quick button').forEach(function(x){ x.classList.remove('sel'); });
+      b.classList.add('sel');
+      document.getElementById('dateOther').textContent = 'Другая…';
+    });
+  });
+  document.getElementById('dateOther').addEventListener('click', function(){
+    document.querySelectorAll('#entryOverlay .date-quick button').forEach(function(x){ x.classList.remove('sel'); });
+    this.classList.add('sel');
+    dateInput.style.display = '';
+    try{ dateInput.showPicker(); }catch(e){ dateInput.focus(); }
+  });
+  dateInput.addEventListener('change', function(){
+    if(dateInput.value) document.getElementById('dateOther').textContent = fmtDate(dateInput.value);
+  });
+  // сразу открываем цифровую клавиатуру, если количество ещё не введено
+  if(!entryState.qty){ var qi = document.getElementById('entryQty'); try{ qi.focus({preventScroll:true}); }catch(e){} }
   document.querySelectorAll('#entryOverlay [data-statya]').forEach(function(b){
     b.addEventListener('click', function(){
       entryState.statya = b.getAttribute('data-statya');
