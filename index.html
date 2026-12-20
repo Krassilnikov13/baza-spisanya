@@ -504,15 +504,28 @@
   /* ---------- НОВЫЙ ГОД ---------- */
   #snowCanvas{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:30;}
   .sticky-top.ny{position:sticky;}
-  .sticky-top.ny header.topbar.compact{padding-top:30px;}
-  .garland{position:absolute; left:0; right:0; top:env(safe-area-inset-top); height:30px; pointer-events:none; z-index:1;}
-  .garland svg{position:absolute; left:0; top:0; width:100%; height:28px;}
-  .garland .bulb{position:absolute; top:12px; width:9px; height:13px; margin-left:-4.5px; border-radius:50% 50% 50% 50% / 58% 58% 42% 42%;
-    background:var(--c); box-shadow:0 0 6px 1px var(--c), 0 0 14px 2px var(--c); animation:twinkle 2.4s ease-in-out infinite;}
-  .garland .bulb::before{content:''; position:absolute; left:2px; top:-3px; width:5px; height:4px; border-radius:1px; background:#0E4A2C;}
-  @keyframes twinkle{0%,100%{opacity:1; filter:brightness(1.15);} 50%{opacity:.35; box-shadow:0 0 2px 0 var(--c); filter:brightness(.8);}}
-  @media (prefers-reduced-motion: reduce){ .garland .bulb{animation:none;} }
-  .snow-toggle{border:none; background:rgba(255,255,255,.18); color:#fff; width:28px; height:28px; border-radius:50%; font-size:15px; line-height:28px; padding:0; margin-left:6px; cursor:pointer;}
+  .sticky-top.ny header.topbar.compact{padding-top:36px;}
+  /* шапка: ночное небо с северным сиянием и золотой гирляндой (картинка от ChatGPT) */
+  .sticky-top.ny{
+    background:
+      linear-gradient(rgba(44,174,108,.03), rgba(20,148,90,.80)),
+      url(ny-header.jpg) center env(safe-area-inset-top) / 100% calc(100% - env(safe-area-inset-top)) no-repeat,
+      #022A1B;
+  }
+  .sticky-top.ny .brand-mark{box-shadow:0 0 0 1.5px #FFDC91;}
+  .sticky-top.ny nav.tabs button{position:relative;}
+  .sticky-top.ny nav.tabs button.active{border-bottom-color:#FFDC91;}
+  .sticky-top.ny nav.tabs button.active::after{content:'✦'; position:absolute; left:50%; bottom:-9px; transform:translateX(-50%); color:#FFDC91; font-size:12px; line-height:1; pointer-events:none; text-shadow:0 0 6px rgba(255,220,145,.9);}
+  /* золотые искорки — только украшение, на нажатия не влияют */
+  body.ny .chev:not(.tappable .chev), body.ny .float-add{background:linear-gradient(145deg,#51C88D,#2CAE6C 55%,#158858) !important; box-shadow:0 0 0 1.5px #FFE3A4, 0 4px 10px rgba(21,136,88,.30) !important; position:relative;}
+  body.ny .chev:not(.tappable .chev)::after, body.ny .float-add::after{content:'✦'; position:absolute; top:-5px; right:-3px; font-size:11px; color:#F5C04A; pointer-events:none; text-shadow:0 0 4px #fff;}
+  body.ny .today-card .t::after{content:' ✦'; color:#F0B840; font-size:15px; pointer-events:none;}
+  body.ny .an-stat{position:relative;}
+  body.ny .an-stat::after{content:'✦'; position:absolute; top:10px; right:12px; color:#F0B840; font-size:14px; pointer-events:none;}
+  body.ny .sheet{position:relative;}
+  body.ny #entryOverlay .sheet::before, body.ny .overlay .sheet::before{content:'✦'; position:absolute; top:18px; right:20px; color:#F0B840; font-size:15px; pointer-events:none;}
+  body.ny .confirm-sheet::before{display:none;}
+  .snow-toggle{border:1.5px solid rgba(255,220,145,.75); background:rgba(255,255,255,.06); color:#FFE3A4; width:30px; height:30px; border-radius:50%; font-size:15px; line-height:27px; padding:0; margin-left:8px; cursor:pointer;}
   .snow-toggle.off{opacity:.45; text-decoration:line-through;}
 </style>
 </head>
@@ -878,6 +891,7 @@ function animateOverlayOut(id, cb){
 /* ---------- RENDER ---------- */
 
 function render(){
+  document.body.classList.toggle('ny', isNewYear());
   var root = document.getElementById("root");
   if(!auth){ renderLogin(); return; }
   if(state.loading){
@@ -886,7 +900,7 @@ function render(){
   }
   var html = '';
   // шапка и вкладки — один закреплённый блок: при прокрутке длинного списка вкладки всегда под рукой
-  html += '<div class="sticky-top'+(isNewYear()?' ny':'')+'">'+(isNewYear()?garlandHtml():'')+'<header class="topbar compact"><div class="brand-row"><img class="brand-mark" src="icon-ny-512.png" alt="">'+
+  html += '<div class="sticky-top'+(isNewYear()?' ny':'')+'">'+'<header class="topbar compact"><div class="brand-row"><img class="brand-mark" src="icon-ny-512.png" alt="">'+
     '<h1>ЭТОБАЗА</h1>'+(isNewYear()?'<button class="snow-toggle'+(snowOn()?'':' off')+'" id="snowToggle" aria-label="Снег">❄</button>':'')+'</div>'+
     '<div class="who-row"><div class="who"><b>'+esc(myName())+'</b>'+(isAdmin()?' · админ':(isBuh()?' · бухгалтер':''))+'</div><button class="logout" id="logoutBtn">Выйти</button></div></header>';
   var tabs = allowedTabs();
@@ -1944,19 +1958,6 @@ function isNewYear(){ var d = new Date(), m = d.getMonth(), day = d.getDate(); r
 var SNOW_KEY = 'baza_snow';
 function snowOn(){ return localStorage.getItem(SNOW_KEY) !== '0'; }
 function setSnow(on){ localStorage.setItem(SNOW_KEY, on ? '1' : '0'); if(on) Snow.start(); else Snow.stop(); }
-function garlandHtml(){
-  var n = 13, W = 1000, path = 'M0 4';
-  for(var k=0;k<n;k++){ path += ' Q'+((k+0.5)/n*W).toFixed(0)+' 24 '+((k+1)/n*W).toFixed(0)+' 4'; }
-  var cols = ['#FF4D4D','#FFC93C','#4DA3FF','#3BE08A','#FF7AD9'];
-  var now = Date.now()/1000, h = '<div class="garland" aria-hidden="true"><svg viewBox="0 0 1000 28" preserveAspectRatio="none"><path d="'+path+'" fill="none" stroke="#0E4A2C" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
-  for(var i=0;i<n;i++){
-    var c = cols[i%cols.length];
-    // фаза мигания считается от часов, а не от перерисовки — лампочки не «дёргаются» при обновлении базы
-    var delay = -((now + i*0.37) % 2.4).toFixed(2);
-    h += '<span class="bulb" style="left:'+((i+0.5)/n*100).toFixed(2)+'%;--c:'+c+';animation-delay:'+delay+'s"></span>';
-  }
-  return h + '</div>';
-}
 var Snow = (function(){
   var cv = null, ctx = null, flakes = [], raf = 0, running = false, W = 0, H = 0, dpr = 1, last = 0, finger = null;
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
