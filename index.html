@@ -336,6 +336,22 @@
   .section-head{margin:16px 0 7px;}
   .section-head h3{font-size:13px;}
 
+  /* ---------- ВХОД ---------- */
+  .login-wrap{padding:28px 18px 40px;}
+  .login-wrap h2{margin:0 0 4px; font-size:22px; font-weight:900;}
+  .login-wrap .hint{color:var(--ink-soft); font-size:14px; margin-bottom:18px;}
+  .login-users{display:flex; flex-direction:column; gap:8px; margin-bottom:18px;}
+  .login-user{padding:14px 16px; border-radius:14px; border:1px solid var(--line); background:var(--surface); font-size:16px; font-weight:700; text-align:left; color:var(--ink); cursor:pointer;}
+  .login-user.sel{border-color:var(--accent); background:var(--accent-soft); color:var(--accent);}
+  .login-pin{width:100%; font-size:28px; font-weight:800; text-align:center; letter-spacing:.4em; padding:12px; border-radius:12px; border:1px solid var(--line); background:#fff; color:var(--ink); margin-bottom:12px;}
+  .login-err{color:var(--warn); font-size:14px; font-weight:700; min-height:20px; margin-bottom:10px;}
+  .login-wrap .btn{width:100%;}
+  .who-row{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;}
+  .who-row .who{font-size:13px; color:var(--ink-soft);}
+  .who-row .who b{color:var(--ink);}
+  .who-row .logout{border:none; background:none; color:var(--ink-soft); font-size:13px; text-decoration:underline; padding:4px 0; cursor:pointer;}
+  .author{color:var(--ink-soft); font-weight:400; font-size:12px;}
+
 </style>
 </head>
 <body>
@@ -458,7 +474,9 @@ var state = {
   svodShowProcessed: false,
   svodGroupByDay: false,
   tovaryQuery: "",
-  showAddForm: false
+  showAddForm: false,
+  users: [],
+  svodAuthor: "Все"
 };
 
 var toastTimer = null;
@@ -475,33 +493,154 @@ function scriptUrl_(){
   return EXEC_URL;
 }
 
+/* ---------- ВХОД ----------
+   Токен хранится на телефоне. Сервер по нему узнаёт, кто вносит списание.
+   Если токен перестал подходить (сменили PIN, отключили человека) — показываем вход заново. */
+var AUTH_KEY = 'baza_auth_v1';
+var auth = null; // {token, user:{name, role}}
+try{ auth = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); }catch(e){ auth = null; }
+function isAdmin(){ return !!(auth && auth.user && auth.user.role==='admin'); }
+function myName(){ return auth && auth.user ? auth.user.name : ''; }
+function canDelete(r){ return isAdmin() || (r.author && r.author===myName()); }
+
+function saveAuth(a){
+  auth = a;
+  if(a) localStorage.setItem(AUTH_KEY, JSON.stringify(a));
+  else localStorage.removeItem(AUTH_KEY);
+}
+
+var loginState = { users:null, name:null, pin:"", error:"", busy:false };
+
+function logout(){
+  saveAuth(null);
+  state.nomenclature = []; state.records = []; state.loading = false;
+  loginState = { users:null, name:null, pin:"", error:"", busy:false };
+  renderLogin();
+}
+
 // Обычные HTTP-запросы вместо google.script.run — надёжнее работает в мобильных браузерах
 function api(action, payload){
-  if(action === 'getData'){
-    return fetch(scriptUrl_() + '?action=getData', {method:'GET', cache:'no-store'})
-      .then(function(r){ return r.json(); });
+  var token = auth ? auth.token : '';
+  var req;
+  if(action === 'getData' || action === 'listUsers'){
+    req = fetch(scriptUrl_() + '?action='+action+'&token='+encodeURIComponent(token), {method:'GET', cache:'no-store'});
+  }else{
+    req = fetch(scriptUrl_(), {
+      method: 'POST',
+      headers: {'Content-Type': 'text/plain;charset=utf-8'}, // так не триггерится CORS preflight, который Apps Script не поддерживает
+      body: JSON.stringify({action: action, payload: payload, token: token})
+    });
   }
-  return fetch(scriptUrl_(), {
-    method: 'POST',
-    headers: {'Content-Type': 'text/plain;charset=utf-8'}, // так не триггерится CORS preflight, который Apps Script не поддерживает
-    body: JSON.stringify({action: action, payload: payload})
-  }).then(function(r){ return r.json(); });
+  return req.then(function(r){ return r.json(); }).then(function(res){
+    if(res && res.error==='auth' && action!=='login'){
+      logout();
+      showToast('Войди заново');
+      throw new Error('auth');
+    }
+    return res;
+  });
+}
+
+function renderLogin(){
+  var root = document.getElementById("root");
+  var html = '<header class="topbar"><div class="brand-row"><img class="brand-mark" src="icon-512.png" alt="">'+
+    '<h1>ЭТОБАЗА</h1></div><span class="rule"></span><div class="sub">Списания · Olly Pub &amp; Breakfast</div></header>';
+  html += '<div class="login-wrap">';
+  html += '<h2>Кто ты?</h2>';
+  if(loginState.users===null){
+    html += '<div class="loading" style="padding:30px 0">Загрузка…</div></div>';
+    root.innerHTML = html;
+    api('listUsers').then(function(res){
+      loginState.users = (res && res.users) || [];
+      if(res && res.error) loginState.error = 'Сервер не обновлён: '+res.error;
+      renderLogin();
+    }).catch(function(){
+      loginState.users = [];
+      loginState.error = 'Нет связи с базой — проверь интернет';
+      renderLogin();
+    });
+    return;
+  }
+  if(loginState.users.length===0){
+    html += '<div class="hint">Пользователей пока нет. Шеф добавляет их в таблицу, лист «Пользователи».</div>';
+  }else{
+    html += '<div class="hint">Выбери себя и введи свой PIN</div>';
+    html += '<div class="login-users">';
+    loginState.users.forEach(function(n){
+      html += '<button class="login-user'+(loginState.name===n?' sel':'')+'" data-login-user="'+esc(n)+'">'+esc(n)+'</button>';
+    });
+    html += '</div>';
+    if(loginState.name){
+      html += '<input type="password" inputmode="numeric" autocomplete="off" class="login-pin" id="loginPin" placeholder="PIN" value="'+esc(loginState.pin)+'">';
+    }
+  }
+  html += '<div class="login-err">'+esc(loginState.error)+'</div>';
+  if(loginState.name){
+    html += '<button class="btn primary" id="loginGo" '+(loginState.busy||!loginState.pin?'disabled':'')+'>'+(loginState.busy?'Проверяю…':'Войти')+'</button>';
+  }
+  html += '</div>';
+  root.innerHTML = html;
+
+  document.querySelectorAll('[data-login-user]').forEach(function(b){
+    b.addEventListener('click', function(){
+      loginState.name = b.getAttribute('data-login-user');
+      loginState.pin = ""; loginState.error = "";
+      renderLogin();
+      var p = document.getElementById('loginPin'); if(p) p.focus();
+    });
+  });
+  var pin = document.getElementById('loginPin');
+  if(pin){
+    pin.addEventListener('input', function(){
+      loginState.pin = pin.value;
+      var go = document.getElementById('loginGo');
+      if(go) go.disabled = loginState.busy || !loginState.pin;
+    });
+    pin.addEventListener('keydown', function(e){ if(e.key==='Enter') doLogin(); });
+  }
+  var go = document.getElementById('loginGo');
+  if(go) go.addEventListener('click', doLogin);
+}
+
+async function doLogin(){
+  if(loginState.busy || !loginState.name || !loginState.pin) return;
+  loginState.busy = true; loginState.error = "";
+  renderLogin();
+  try{
+    var res = await api('login', {name: loginState.name, pin: loginState.pin});
+    if(!res || res.error) throw new Error((res && res.message) || 'Не получилось войти');
+    saveAuth({token: res.token, user: res.user});
+    loginState = { users:null, name:null, pin:"", error:"", busy:false };
+    state.loading = true;
+    render();
+    loadData();
+  }catch(e){
+    loginState.busy = false;
+    loginState.pin = "";
+    loginState.error = e.message==='Failed to fetch' ? 'Нет связи — проверь интернет' : e.message;
+    renderLogin();
+    var p = document.getElementById('loginPin'); if(p) p.focus();
+  }
 }
 
 var isSyncing = false;
 var pendingMutations = 0; // растёт на время add/delete/markProcessed запросов к серверу
 
 async function loadData(silent){
+  if(!auth) return;
   if(isSyncing || pendingMutations>0) return;
   isSyncing = true;
   try{
     var data = await api('getData');
     if(data && data.error) throw new Error(data.error);
+    if(data.me){ auth.user = data.me; saveAuth(auth); } // роль могли поменять в таблице
+    state.users = data.users || [];
     state.nomenclature = data.nomenclature || [];
     state.records = (data.records || []).map(function(r){ return Object.assign({}, r, {qty: parseFloat(r.qty)}); });
     recomputeCategories();
   }catch(e){
     console.error("load failed", e);
+    if(e.message==='auth'){ isSyncing = false; return; } // уже показали экран входа
     if(!silent) showToast("Не удалось загрузить данные — проверь связь");
   }
   isSyncing = false;
@@ -565,13 +704,15 @@ function animateOverlayOut(id, cb){
 
 function render(){
   var root = document.getElementById("root");
+  if(!auth){ renderLogin(); return; }
   if(state.loading){
     root.innerHTML = '<div class="loading">Загрузка базы…</div>';
     return;
   }
   var html = '';
   html += '<header class="topbar"><div class="brand-row"><img class="brand-mark" src="icon-512.png" alt="">'+
-    '<h1>ЭТОБАЗА</h1></div><span class="rule"></span><div class="sub">Списания · Olly Pub &amp; Breakfast</div></header>';
+    '<h1>ЭТОБАЗА</h1></div><span class="rule"></span><div class="sub">Списания · Olly Pub &amp; Breakfast</div>'+
+    '<div class="who-row"><div class="who">Вошёл: <b>'+esc(myName())+'</b>'+(isAdmin()?' · админ':'')+'</div><button class="logout" id="logoutBtn">Выйти</button></div></header>';
   html += '<nav class="tabs">';
   html += '<button data-tab="vvod" class="'+(state.tab==="vvod"?"active":"")+'">Ввод</button>';
   html += '<button data-tab="svod" class="'+(state.tab==="svod"?"active":"")+'">Для бухгалтера</button>';
@@ -588,6 +729,10 @@ function render(){
   else main.innerHTML = renderTovary();
 
   bindTabButtons();
+  var lo = document.getElementById('logoutBtn');
+  if(lo) lo.addEventListener('click', function(){
+    openConfirm({ title:'Выйти?', text:'Чтобы снова вносить списания, понадобится PIN', okLabel:'Выйти', onConfirm: logout });
+  });
   if(state.tab==="vvod") bindVvod();
   else if(state.tab==="svod") bindSvod();
   else if(state.tab==="processed") bindProcessed();
@@ -651,7 +796,8 @@ function renderVvod(){
   }else{
     viewRecords.forEach(function(r){
       var n = findNom(r.nomenclatureId);
-      cardHtml += '<div class="today-row"><div class="name">'+esc(n?n.name:"—")+'</div><div class="qty">'+numFmt(r.qty)+' '+esc(n?n.unit:"")+'</div><button class="del" data-del-record="'+r.id+'">✕</button></div>';
+      cardHtml += '<div class="today-row"><div class="name">'+esc(n?n.name:"—")+(r.author?' <span class="author">· '+esc(r.author)+'</span>':'')+'</div><div class="qty">'+numFmt(r.qty)+' '+esc(n?n.unit:"")+'</div>'+
+        (canDelete(r)?'<button class="del" data-del-record="'+r.id+'">✕</button>':'<span style="width:22px;flex:0 0 auto"></span>')+'</div>';
     });
   }
   if(hiddenProcessedCount>0){
@@ -742,13 +888,14 @@ async function deleteRecord(id){
   pendingMutations++;
   try{
     var res = await api('deleteRecord', {id: id});
-    if(res && res.error) throw new Error(res.error);
+    if(res && res.error) throw new Error(res.message || res.error);
     showToast("Запись удалена");
   }catch(e){
     console.error(e);
+    if(e.message==='auth') return;
     state.records = prev;
     render();
-    showToast("Не удалось удалить — проверь связь");
+    showToast(e.message && e.message!=='Failed to fetch' ? e.message : "Не удалось удалить — проверь связь");
   } finally {
     pendingMutations--;
   }
@@ -771,7 +918,7 @@ function renderConfirmSheet(){
   html += '<h2>'+esc(confirmState.title)+'</h2>';
   html += '<div class="sub2">'+esc(confirmState.text)+'</div>';
   html += '<div class="actions"><button class="btn ghost" id="confirmCancel">Отмена</button>';
-  html += '<button class="btn danger" id="confirmOk">Удалить</button></div>';
+  html += '<button class="btn danger" id="confirmOk">'+esc(confirmState.okLabel||'Удалить')+'</button></div>';
   html += '</div></div>';
 
   var wrap = document.createElement('div');
@@ -869,7 +1016,8 @@ function renderEntrySheet(){
       date: finalDate,
       qty: qty,
       status: "not_processed",
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      author: myName()
     };
     // сначала плавно закрываем окно, и только после анимации переключаемся на "Ввод"
     animateOverlayOut('entryOverlay', async function(){
@@ -903,6 +1051,11 @@ function closeEntrySheet(){
 /* ---------- SVOD TAB (for accountant) ---------- */
 
 function inRange(d){ return d>=state.svodFrom && d<=state.svodTo; }
+function authorOk(r){
+  if(state.svodAuthor==="Все") return true;
+  if(state.svodAuthor==="—") return !r.author;
+  return r.author===state.svodAuthor;
+}
 
 function aggregate(list){
   var map = {};
@@ -957,8 +1110,8 @@ function renderSvodItemsByDay(list, dim){
 }
 
 function renderSvod(){
-  var notProcessed = state.records.filter(function(r){ return r.statya===state.svodStatya && r.status==="not_processed" && inRange(r.date); });
-  var processed = state.records.filter(function(r){ return r.statya===state.svodStatya && r.status==="processed" && inRange(r.date); });
+  var notProcessed = state.records.filter(function(r){ return r.statya===state.svodStatya && r.status==="not_processed" && inRange(r.date) && authorOk(r); });
+  var processed = state.records.filter(function(r){ return r.statya===state.svodStatya && r.status==="processed" && inRange(r.date) && authorOk(r); });
   var byDay = !!state.svodGroupByDay;
 
   var html = '';
@@ -969,6 +1122,17 @@ function renderSvod(){
   html += '</div>';
 
   html += '<div class="range-row"><input type="date" id="svodFrom" value="'+state.svodFrom+'"><span>—</span><input type="date" id="svodTo" value="'+state.svodTo+'"></div>';
+
+  if(state.users.length){
+    var authors = ["Все"].concat(state.users);
+    var hasNoAuthor = state.records.some(function(r){ return !r.author && inRange(r.date) && r.statya===state.svodStatya; });
+    if(hasNoAuthor) authors.push("—");
+    html += '<div class="chips" style="margin-top:2px">';
+    authors.forEach(function(a){
+      html += '<div class="chip'+(state.svodAuthor===a?" active":"")+'" data-author="'+esc(a)+'">'+(a==="—"?"Без автора":esc(a))+'</div>';
+    });
+    html += '</div>';
+  }
 
   html += '<div class="chips" style="margin-top:2px">';
   html += '<div class="chip'+(!byDay?" active":"")+'" id="svodModeTotal">Итого за период</div>';
@@ -1008,6 +1172,13 @@ function bindSvod(){
       render();
     });
   });
+  document.querySelectorAll('.chip[data-author]').forEach(function(el){
+    el.addEventListener('click', function(){
+      state.svodAuthor = el.getAttribute('data-author');
+      state.svodChecked = {};
+      render();
+    });
+  });
   var from = document.getElementById('svodFrom');
   var to = document.getElementById('svodTo');
   if(from) from.addEventListener('change', function(){ state.svodFrom = from.value; state.svodChecked = {}; render(); });
@@ -1030,7 +1201,7 @@ function bindSvod(){
   if(markBtn) markBtn.addEventListener('click', async function(){
     var idList = [];
     state.records.forEach(function(r){
-      if(r.statya===state.svodStatya && r.status==="not_processed" && inRange(r.date) && state.svodChecked[r.nomenclatureId]) idList.push(r.id);
+      if(r.statya===state.svodStatya && r.status==="not_processed" && inRange(r.date) && authorOk(r) && state.svodChecked[r.nomenclatureId]) idList.push(r.id);
     });
     if(idList.length===0){ showToast("Сначала отметь позиции, которые сверил — тапом по строке"); return; }
     var idSet = {};
@@ -1079,7 +1250,8 @@ function renderProcessed(){
       lastDate = r.date;
     }
     var n = findNom(r.nomenclatureId);
-    html += '<div class="sv-item"><div class="n">'+esc(n?n.name:"—")+' <span style="color:var(--ink-soft);font-weight:400">· '+esc(r.statya)+'</span></div><div class="q">'+numFmt(r.qty)+' '+esc(n?n.unit:"")+'</div><button class="del" data-del-record="'+r.id+'">✕</button></div>';
+    html += '<div class="sv-item"><div class="n">'+esc(n?n.name:"—")+' <span style="color:var(--ink-soft);font-weight:400">· '+esc(r.statya)+(r.author?' · '+esc(r.author):'')+'</span></div><div class="q">'+numFmt(r.qty)+' '+esc(n?n.unit:"")+'</div>'+
+      (canDelete(r)?'<button class="del" data-del-record="'+r.id+'">✕</button>':'')+'</div>';
   });
   return html;
 }
@@ -1282,7 +1454,7 @@ function closeAddSheet(){
   });
 }
 
-loadData();
+if(auth){ render(); loadData(); } else { renderLogin(); }
 </script>
 </body>
 </html>
