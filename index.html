@@ -351,6 +351,7 @@
   .who-row .who b{color:var(--ink);}
   .who-row .logout{border:none; background:none; color:var(--ink-soft); font-size:13px; text-decoration:underline; padding:4px 0; cursor:pointer;}
   .author{color:var(--ink-soft); font-weight:400; font-size:12px;}
+  .sv-item .by{color:var(--ink-soft); font-weight:500; font-size:12px; margin-top:2px;}
 
   /* ---------- КАРТОЧКА ПОЗИЦИИ ---------- */
   .item-row.tappable{cursor:pointer;}
@@ -495,7 +496,6 @@ var state = {
   tovaryQuery: "",
   showAddForm: false,
   users: [],
-  svodAuthor: "Все",
   cardItemId: null,
   showHiddenNom: false
 };
@@ -1080,18 +1080,19 @@ function closeEntrySheet(){
 /* ---------- SVOD TAB (for accountant) ---------- */
 
 function inRange(d){ return d>=state.svodFrom && d<=state.svodTo; }
-function authorOk(r){
-  if(state.svodAuthor==="Все") return true;
-  if(state.svodAuthor==="—") return !r.author;
-  return r.author===state.svodAuthor;
-}
+function authorOk(r){ return true; } // фильтра по людям нет: список всегда полный, автор подписан у строки
 
 function aggregate(list){
-  var map = {};
-  list.forEach(function(r){ map[r.nomenclatureId] = (map[r.nomenclatureId]||0) + r.qty; });
+  var map = {}, by = {};
+  list.forEach(function(r){
+    map[r.nomenclatureId] = (map[r.nomenclatureId]||0) + r.qty;
+    if(!by[r.nomenclatureId]) by[r.nomenclatureId] = {};
+    var a = r.author || '';
+    by[r.nomenclatureId][a] = (by[r.nomenclatureId][a]||0) + r.qty;
+  });
   var out = Object.keys(map).map(function(id){
     var n = findNom(id);
-    return {id:id, name:n?n.name:"—", unit:n?n.unit:"", qty:map[id]};
+    return {id:id, name:n?n.name:"—", unit:n?n.unit:"", qty:map[id], by:by[id]};
   });
   out.sort(function(a,b){ return a.name.localeCompare(b.name,"ru"); });
   return out;
@@ -1107,15 +1108,25 @@ function aggregateByDay(list){
   return dates.map(function(d){ return {date:d, items:aggregate(byDate[d])}; });
 }
 
+// «Нурсейт» — если списывал один человек; «Нурсейт 2 · Муслим 0,5» — если несколько
+function authorsLine(it){
+  var names = Object.keys(it.by||{}).filter(function(a){ return a; });
+  if(!names.length) return '';
+  var txt;
+  if(names.length===1 && !(it.by[''])) txt = esc(names[0]);
+  else txt = Object.keys(it.by).map(function(a){ return (a?esc(a):'без автора')+' '+numFmt(it.by[a]); }).join(' · ');
+  return '<div class="by">'+txt+'</div>';
+}
+
 function renderSvodItemsFlat(list, dim){
   var agg = aggregate(list);
   var html = '';
   agg.forEach(function(it){
     if(dim){
-      html += '<div class="sv-item" style="opacity:.55"><div class="n">'+esc(it.name)+'</div><div class="q">'+numFmt(it.qty)+' '+esc(it.unit)+'</div></div>';
+      html += '<div class="sv-item" style="opacity:.55"><div class="n">'+esc(it.name)+authorsLine(it)+'</div><div class="q">'+numFmt(it.qty)+' '+esc(it.unit)+'</div></div>';
     }else{
       var checked = !!state.svodChecked[it.id];
-      html += '<div class="sv-item checkable'+(checked?" checked":"")+'" data-check-item="'+esc(it.id)+'"><div class="n">'+esc(it.name)+'</div><div class="q">'+numFmt(it.qty)+' '+esc(it.unit)+'</div></div>';
+      html += '<div class="sv-item checkable'+(checked?" checked":"")+'" data-check-item="'+esc(it.id)+'"><div class="n">'+esc(it.name)+authorsLine(it)+'</div><div class="q">'+numFmt(it.qty)+' '+esc(it.unit)+'</div></div>';
     }
   });
   return html;
@@ -1128,10 +1139,10 @@ function renderSvodItemsByDay(list, dim){
     html += '<div class="day-label">'+fmtDate(g.date)+'</div>';
     g.items.forEach(function(it){
       if(dim){
-        html += '<div class="sv-item" style="opacity:.55"><div class="n">'+esc(it.name)+'</div><div class="q">'+numFmt(it.qty)+' '+esc(it.unit)+'</div></div>';
+        html += '<div class="sv-item" style="opacity:.55"><div class="n">'+esc(it.name)+authorsLine(it)+'</div><div class="q">'+numFmt(it.qty)+' '+esc(it.unit)+'</div></div>';
       }else{
         var checked = !!state.svodChecked[it.id];
-        html += '<div class="sv-item checkable'+(checked?" checked":"")+'" data-check-item="'+esc(it.id)+'"><div class="n">'+esc(it.name)+'</div><div class="q">'+numFmt(it.qty)+' '+esc(it.unit)+'</div></div>';
+        html += '<div class="sv-item checkable'+(checked?" checked":"")+'" data-check-item="'+esc(it.id)+'"><div class="n">'+esc(it.name)+authorsLine(it)+'</div><div class="q">'+numFmt(it.qty)+' '+esc(it.unit)+'</div></div>';
       }
     });
   });
@@ -1151,17 +1162,6 @@ function renderSvod(){
   html += '</div>';
 
   html += '<div class="range-row"><input type="date" id="svodFrom" value="'+state.svodFrom+'"><span>—</span><input type="date" id="svodTo" value="'+state.svodTo+'"></div>';
-
-  if(state.users.length){
-    var authors = ["Все"].concat(state.users);
-    var hasNoAuthor = state.records.some(function(r){ return !r.author && inRange(r.date) && r.statya===state.svodStatya; });
-    if(hasNoAuthor) authors.push("—");
-    html += '<div class="chips" style="margin-top:2px">';
-    authors.forEach(function(a){
-      html += '<div class="chip'+(state.svodAuthor===a?" active":"")+'" data-author="'+esc(a)+'">'+(a==="—"?"Без автора":esc(a))+'</div>';
-    });
-    html += '</div>';
-  }
 
   html += '<div class="chips" style="margin-top:2px">';
   html += '<div class="chip'+(!byDay?" active":"")+'" id="svodModeTotal">Итого за период</div>';
@@ -1198,13 +1198,6 @@ function bindSvod(){
     el.addEventListener('click', function(){
       state.svodStatya = el.getAttribute('data-statya');
       state.svodChecked = {}; // отметки актуальны только для текущей статьи
-      render();
-    });
-  });
-  document.querySelectorAll('.chip[data-author]').forEach(function(el){
-    el.addEventListener('click', function(){
-      state.svodAuthor = el.getAttribute('data-author');
-      state.svodChecked = {};
       render();
     });
   });
