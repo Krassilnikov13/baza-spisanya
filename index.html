@@ -501,6 +501,19 @@
   .field input[type=text], .field input[type=number], .field input[type=date], .field select{background:var(--bg); border-color:#DCDDE3;}
   .qty-input{border:1.5px solid #DCDDE3 !important;}
   .qty-input:focus{outline:none; border-color:var(--brand) !important;}
+  /* ---------- НОВЫЙ ГОД ---------- */
+  #snowCanvas{position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:30;}
+  .sticky-top.ny{position:sticky;}
+  .sticky-top.ny header.topbar.compact{padding-top:30px;}
+  .garland{position:absolute; left:0; right:0; top:env(safe-area-inset-top); height:30px; pointer-events:none; z-index:1;}
+  .garland svg{position:absolute; left:0; top:0; width:100%; height:28px;}
+  .garland .bulb{position:absolute; top:12px; width:9px; height:13px; margin-left:-4.5px; border-radius:50% 50% 50% 50% / 58% 58% 42% 42%;
+    background:var(--c); box-shadow:0 0 6px 1px var(--c), 0 0 14px 2px var(--c); animation:twinkle 2.4s ease-in-out infinite;}
+  .garland .bulb::before{content:''; position:absolute; left:2px; top:-3px; width:5px; height:4px; border-radius:1px; background:#0E4A2C;}
+  @keyframes twinkle{0%,100%{opacity:1; filter:brightness(1.15);} 50%{opacity:.35; box-shadow:0 0 2px 0 var(--c); filter:brightness(.8);}}
+  @media (prefers-reduced-motion: reduce){ .garland .bulb{animation:none;} }
+  .snow-toggle{border:none; background:rgba(255,255,255,.18); color:#fff; width:28px; height:28px; border-radius:50%; font-size:15px; line-height:28px; padding:0; margin-left:6px; cursor:pointer;}
+  .snow-toggle.off{opacity:.45; text-decoration:line-through;}
 </style>
 </head>
 <body>
@@ -873,8 +886,8 @@ function render(){
   }
   var html = '';
   // шапка и вкладки — один закреплённый блок: при прокрутке длинного списка вкладки всегда под рукой
-  html += '<div class="sticky-top"><header class="topbar compact"><div class="brand-row"><img class="brand-mark" src="icon-ny-512.png" alt="">'+
-    '<h1>ЭТОБАЗА</h1></div>'+
+  html += '<div class="sticky-top'+(isNewYear()?' ny':'')+'">'+(isNewYear()?garlandHtml():'')+'<header class="topbar compact"><div class="brand-row"><img class="brand-mark" src="icon-ny-512.png" alt="">'+
+    '<h1>ЭТОБАЗА</h1>'+(isNewYear()?'<button class="snow-toggle'+(snowOn()?'':' off')+'" id="snowToggle" aria-label="Снег">❄</button>':'')+'</div>'+
     '<div class="who-row"><div class="who"><b>'+esc(myName())+'</b>'+(isAdmin()?' · админ':(isBuh()?' · бухгалтер':''))+'</div><button class="logout" id="logoutBtn">Выйти</button></div></header>';
   var tabs = allowedTabs();
   if(tabs.indexOf(state.tab)===-1) state.tab = tabs[0];
@@ -897,6 +910,13 @@ function render(){
   bindTabButtons();
   var act = document.querySelector('nav.tabs button.active');
   if(act && act.scrollIntoView && act.offsetLeft+act.offsetWidth > act.parentNode.clientWidth) act.parentNode.scrollLeft = act.offsetLeft+act.offsetWidth-act.parentNode.clientWidth+12;
+  var st = document.getElementById('snowToggle');
+  if(st) st.addEventListener('click', function(e){
+    e.stopPropagation();
+    setSnow(!snowOn());
+    st.classList.toggle('off', !snowOn());
+    showToast(snowOn() ? 'Снег включён ❄' : 'Снег выключен');
+  });
   var lo = document.getElementById('logoutBtn');
   if(lo) lo.addEventListener('click', function(){
     openConfirm({ title:'Выйти?', text:'Чтобы снова вносить списания, понадобится PIN', okLabel:'Выйти', onConfirm: logout });
@@ -1917,6 +1937,82 @@ function closeAddSheet(){
 }
 
 if(auth){ render(); loadData(); } else { renderLogin(); }
+/* ---------- НОВЫЙ ГОД: гирлянда в шапке и снег ----------
+   Включается само с 10 декабря по 15 января. Снег отключается снежинкой в шапке (запоминается на телефоне).
+   Снег рисуется поверх экрана, но не мешает нажатиям; палец разгоняет снежинки, тап по шапке — вихрь. */
+function isNewYear(){ var d = new Date(), m = d.getMonth(), day = d.getDate(); return (m===11 && day>=10) || (m===0 && day<=15); }
+var SNOW_KEY = 'baza_snow';
+function snowOn(){ return localStorage.getItem(SNOW_KEY) !== '0'; }
+function setSnow(on){ localStorage.setItem(SNOW_KEY, on ? '1' : '0'); if(on) Snow.start(); else Snow.stop(); }
+function garlandHtml(){
+  var n = 13, W = 1000, path = 'M0 4';
+  for(var k=0;k<n;k++){ path += ' Q'+((k+0.5)/n*W).toFixed(0)+' 24 '+((k+1)/n*W).toFixed(0)+' 4'; }
+  var cols = ['#FF4D4D','#FFC93C','#4DA3FF','#3BE08A','#FF7AD9'];
+  var now = Date.now()/1000, h = '<div class="garland" aria-hidden="true"><svg viewBox="0 0 1000 28" preserveAspectRatio="none"><path d="'+path+'" fill="none" stroke="#0E4A2C" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>';
+  for(var i=0;i<n;i++){
+    var c = cols[i%cols.length];
+    // фаза мигания считается от часов, а не от перерисовки — лампочки не «дёргаются» при обновлении базы
+    var delay = -((now + i*0.37) % 2.4).toFixed(2);
+    h += '<span class="bulb" style="left:'+((i+0.5)/n*100).toFixed(2)+'%;--c:'+c+';animation-delay:'+delay+'s"></span>';
+  }
+  return h + '</div>';
+}
+var Snow = (function(){
+  var cv = null, ctx = null, flakes = [], raf = 0, running = false, W = 0, H = 0, dpr = 1, last = 0, finger = null;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function size(){ dpr = Math.min(window.devicePixelRatio||1, 2); W = window.innerWidth; H = window.innerHeight; cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); }
+  function make(x, y, burst){
+    var r = 1.2 + Math.random()*2.6;
+    return { x: x!=null ? x : Math.random()*W, y: y!=null ? y : -10 - Math.random()*H, r: r,
+      vx: burst ? (Math.random()-0.5)*5 : (Math.random()-0.5)*0.3, vy: burst ? -1.5-Math.random()*3 : 0.35 + r*0.22,
+      ph: Math.random()*6.28, life: burst ? 1 : 0 };
+  }
+  function init(){
+    cv = document.createElement('canvas'); cv.id = 'snowCanvas'; cv.setAttribute('aria-hidden','true');
+    document.body.appendChild(cv); ctx = cv.getContext('2d'); size();
+    window.addEventListener('resize', size);
+    var move = function(e){ var t = e.touches ? e.touches[0] : e; if(t) finger = {x:t.clientX, y:t.clientY, at:Date.now()}; };
+    window.addEventListener('touchmove', move, {passive:true});
+    window.addEventListener('touchstart', move, {passive:true});
+    window.addEventListener('mousemove', move);
+    // тап по шапке — вихрь снежинок из точки касания
+    document.addEventListener('click', function(e){
+      if(!running) return;
+      var head = e.target.closest && e.target.closest('header.topbar');
+      if(!head || e.target.closest('button')) return;
+      for(var i=0;i<26;i++) flakes.push(make(e.clientX, e.clientY, true));
+    });
+    document.addEventListener('visibilitychange', function(){ if(document.hidden) cancelAnimationFrame(raf); else if(running) loop(); });
+    for(var i=0;i<46;i++){ var f = make(); f.y = Math.random()*H; flakes.push(f); }
+  }
+  function step(dt){
+    var t = Date.now(), f, i, push = finger && (t - finger.at < 250);
+    ctx.clearRect(0,0,W,H);
+    for(i=flakes.length-1;i>=0;i--){
+      f = flakes[i];
+      f.ph += 0.02*dt;
+      if(push){ var dx = f.x-finger.x, dy = f.y-finger.y, d2 = dx*dx+dy*dy; if(d2 < 8100){ var d = Math.sqrt(d2)||1, k = (90-d)/90*0.9; f.vx += dx/d*k; f.vy += dy/d*k; } }
+      if(f.life){ f.vy += 0.06*dt; f.vx *= 0.97; f.life -= 0.006*dt; if(f.life<=0 || f.y>H+10){ flakes.splice(i,1); continue; } }
+      else { f.vx = f.vx*0.96 + (Math.sin(f.ph)*0.25)*0.04; var base = 0.35 + f.r*0.22; f.vy = f.vy*0.96 + base*0.04; }
+      f.x += f.vx*dt; f.y += f.vy*dt;
+      if(!f.life){ if(f.y > H+8){ f.y = -8; f.x = Math.random()*W; } if(f.x < -8) f.x = W+8; if(f.x > W+8) f.x = -8; }
+      ctx.globalAlpha = f.life ? Math.max(f.life,0) : 0.9;
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832);
+      ctx.fillStyle = '#D3E5F0'; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function loop(ts){
+    raf = requestAnimationFrame(loop);
+    ts = ts || performance.now(); var dt = last ? Math.min((ts-last)/16.7, 3) : 1; last = ts;
+    step(dt);
+  }
+  return {
+    start: function(){ if(reduce || running || !isNewYear()) return; if(!cv) init(); cv.style.display = ''; running = true; last = 0; loop(); },
+    stop: function(){ running = false; cancelAnimationFrame(raf); if(cv){ ctx.clearRect(0,0,W,H); cv.style.display = 'none'; } }
+  };
+})();
+if(isNewYear() && snowOn()) Snow.start();
 </script>
 </body>
 </html>
