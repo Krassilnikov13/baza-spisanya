@@ -9,8 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="application-name" content="ЭТОБАЗА">
 <meta name="theme-color" content="#2CAE6C">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="apple-touch-icon" href="icon-ny-180.png">
+<link rel="icon" type="image/png" href="icon-ny-512.png">
 <style>
   :root{
     --bg:#FAFAF6;
@@ -703,7 +703,7 @@ function api(action, payload){
 
 function renderLogin(){
   var root = document.getElementById("root");
-  var html = '<header class="topbar"><div class="brand-row"><img class="brand-mark" src="icon-512.png" alt="">'+
+  var html = '<header class="topbar"><div class="brand-row"><img class="brand-mark" src="icon-ny-512.png" alt="">'+
     '<h1>ЭТОБАЗА</h1></div><span class="rule"></span><div class="sub">Списания · Olly Pub &amp; Breakfast</div></header>';
   html += '<div class="login-wrap">';
   html += '<h2>Кто ты?</h2>';
@@ -873,7 +873,7 @@ function render(){
   }
   var html = '';
   // шапка и вкладки — один закреплённый блок: при прокрутке длинного списка вкладки всегда под рукой
-  html += '<div class="sticky-top"><header class="topbar compact"><div class="brand-row"><img class="brand-mark" src="icon-512.png" alt="">'+
+  html += '<div class="sticky-top"><header class="topbar compact"><div class="brand-row"><img class="brand-mark" src="icon-ny-512.png" alt="">'+
     '<h1>ЭТОБАЗА</h1></div>'+
     '<div class="who-row"><div class="who"><b>'+esc(myName())+'</b>'+(isAdmin()?' · админ':(isBuh()?' · бухгалтер':''))+'</div><button class="logout" id="logoutBtn">Выйти</button></div></header>';
   var tabs = allowedTabs();
