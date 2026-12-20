@@ -374,6 +374,10 @@
   header.topbar.compact .who-row{margin-top:0; gap:12px;}
   header.topbar.compact .who{font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   nav.tabs button{white-space:nowrap;}
+  /* на узких телефонах 5 вкладок не влезают — листаются вбок, а не ломают экран */
+  .sticky-top nav.tabs{overflow-x:auto; scrollbar-width:none;}
+  .sticky-top nav.tabs::-webkit-scrollbar{display:none;}
+  .sticky-top nav.tabs button{flex:1 0 auto;}
   .sv-item .by{color:var(--ink-soft); font-weight:500; font-size:12px; margin-top:2px;}
 
   /* ---------- КАРТОЧКА ПОЗИЦИИ ---------- */
@@ -395,6 +399,44 @@
   .hide-link{display:block; width:100%; margin-top:10px; border:none; background:none; color:var(--ink-soft); font-size:14px; font-weight:700; padding:10px; cursor:pointer; text-decoration:underline;}
   .hidden-head{margin:18px 0 8px; font-size:12.5px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-soft); cursor:pointer;}
 
+  /* ---------- АНАЛИТИКА ---------- */
+  .an-filter{display:flex; gap:6px;}
+  .an-filter button{flex:1; padding:9px 0; border-radius:10px; border:1px solid var(--line); background:var(--surface); color:var(--ink); font-size:14px; font-weight:750; cursor:pointer;}
+  .an-filter button.sel{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .an-range{font-size:12.5px; color:var(--ink-soft); margin:7px 2px 12px;}
+  .an-stats{display:flex; gap:10px; margin-bottom:12px;}
+  .an-stat{flex:1; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:12px 14px;}
+  .an-stat .v{font-size:28px; font-weight:800; line-height:1.1; font-variant-numeric:proportional-nums; color:var(--ink);}
+  .an-stat .v small{font-size:15px; font-weight:700; color:var(--ink-soft);}
+  .an-stat.hero .v{font-size:40px;}
+  .an-stat .l{font-size:13px; color:var(--ink-soft); margin-top:3px;}
+  .an-card{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:13px 14px 14px; margin-bottom:12px;}
+  .an-card h3{margin:0 0 10px; font-size:13px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--ink-soft);}
+  .an-readout{font-size:14px; color:var(--ink); margin:-2px 0 10px; min-height:20px;}
+  .an-readout .warn{color:#B3492F; font-weight:700;}
+  .an-cols-wrap{position:relative; height:130px; margin-left:22px;}
+  .an-grid span{position:absolute; left:-22px; right:0; border-top:1px solid var(--line); font-size:11px; color:var(--ink-soft); line-height:0; padding-top:0;}
+  .an-grid span::before{content:''; }
+  .an-grid{position:absolute; inset:0; pointer-events:none;}
+  .an-grid span{text-indent:0; transform:translateY(0);}
+  .an-cols{position:absolute; inset:0; display:flex; align-items:flex-end; gap:2px; border-bottom:1px solid var(--ink-soft);}
+  .an-col{flex:1; height:100%; display:flex; align-items:flex-end; justify-content:center; padding:0; border:none; background:none; cursor:pointer; min-width:0;}
+  .an-col .fill{display:block; width:100%; max-width:24px; background:var(--accent); border-radius:4px 4px 0 0;}
+  .an-col.sel .fill{background:var(--ink);}
+  .an-col.sel{background:rgba(47,111,79,.08); border-radius:4px 4px 0 0;}
+  .an-col.zero .fill{height:3px !important; background:#B3492F; border-radius:0; max-width:24px;}
+  .an-xaxis{display:flex; justify-content:space-between; margin:5px 0 0 22px; font-size:11.5px; color:var(--ink-soft);}
+  .an-legend{font-size:12px; color:var(--ink-soft); margin-top:8px; display:flex; align-items:center; gap:6px;}
+  .an-legend .zero-mark{display:inline-block; width:14px; height:3px; background:#B3492F;}
+  .an-bars{display:flex; flex-direction:column; gap:10px;}
+  .an-bar-top{display:flex; justify-content:space-between; gap:10px; font-size:14px; margin-bottom:4px;}
+  .an-bar-name{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .an-bar-val{font-weight:800; white-space:nowrap;}
+  .an-sub{color:var(--ink-soft); font-size:12.5px;}
+  .an-bar-track{height:10px;}
+  .an-bar-fill{height:100%; background:var(--accent); border-radius:0 4px 4px 0;}
+  .an-bar.muted .an-bar-fill{background:#B9C2BB;}
+  .an-bar.muted .an-bar-name{color:var(--ink-soft);}
 </style>
 </head>
 <body>
@@ -523,7 +565,9 @@ var state = {
   showAddForm: false,
   users: [],
   cardItemId: null,
-  showHiddenNom: false
+  showHiddenNom: false,
+  anPeriod: 'd30',
+  anDay: null
 };
 
 var toastTimer = null;
@@ -548,7 +592,10 @@ var auth = null; // {token, user:{name, role}}
 try{ auth = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); }catch(e){ auth = null; }
 function isAdmin(){ return !!(auth && auth.user && auth.user.role==='admin'); }
 function isBuh(){ return !!(auth && auth.user && auth.user.role==='buh'); }
-function allowedTabs(){ return isBuh() ? ['svod','processed'] : ['vvod','svod','processed','tovary']; }
+function allowedTabs(){
+  if(isBuh()) return ['svod','processed'];
+  return isAdmin() ? ['vvod','svod','processed','tovary','analitika'] : ['vvod','svod','processed','tovary'];
+}
 function myName(){ return auth && auth.user ? auth.user.name : ''; }
 function canDelete(r){ return isAdmin() || (r.author && r.author===myName()); }
 
@@ -767,7 +814,7 @@ function render(){
     '<div class="who-row"><div class="who"><b>'+esc(myName())+'</b>'+(isAdmin()?' · админ':(isBuh()?' · бухгалтер':''))+'</div><button class="logout" id="logoutBtn">Выйти</button></div></header>';
   var tabs = allowedTabs();
   if(tabs.indexOf(state.tab)===-1) state.tab = tabs[0];
-  var tabNames = {vvod:'Ввод', svod:'Бухгалтеру', processed:'Проведено', tovary:'Товары'};
+  var tabNames = {vvod:'Ввод', svod:'Бухгалтеру', processed:'Проведено', tovary:'Товары', analitika:'Анализ'};
   html += '<nav class="tabs">';
   tabs.forEach(function(t){
     html += '<button data-tab="'+t+'" class="'+(state.tab===t?"active":"")+'">'+tabNames[t]+'</button>';
@@ -780,9 +827,12 @@ function render(){
   if(state.tab==="vvod") main.innerHTML = renderVvod();
   else if(state.tab==="svod") main.innerHTML = renderSvod();
   else if(state.tab==="processed") main.innerHTML = renderProcessed();
+  else if(state.tab==="analitika") main.innerHTML = renderAnalitika();
   else main.innerHTML = renderTovary();
 
   bindTabButtons();
+  var act = document.querySelector('nav.tabs button.active');
+  if(act && act.scrollIntoView && act.offsetLeft+act.offsetWidth > act.parentNode.clientWidth) act.parentNode.scrollLeft = act.offsetLeft+act.offsetWidth-act.parentNode.clientWidth+12;
   var lo = document.getElementById('logoutBtn');
   if(lo) lo.addEventListener('click', function(){
     openConfirm({ title:'Выйти?', text:'Чтобы снова вносить списания, понадобится PIN', okLabel:'Выйти', onConfirm: logout });
@@ -790,6 +840,7 @@ function render(){
   if(state.tab==="vvod") bindVvod();
   else if(state.tab==="svod") bindSvod();
   else if(state.tab==="processed") bindProcessed();
+  else if(state.tab==="analitika") bindAnalitika();
   else bindTovary();
 
   if(state.activeItemId){ renderEntrySheet(); }
@@ -807,6 +858,137 @@ function bindTabButtons(){
       state.showAddForm = false;
       state.cardItemId = null;
       render();
+    });
+  });
+}
+
+/* ---------- АНАЛИТИКА (только админ) ----------
+   Считается прямо на телефоне из уже загруженных записей, обновляется вместе с базой каждые 8 секунд.
+   Считаем число записей, а не килограммы: у позиций разные единицы (кг, шт, л). */
+var AN_PERIODS = [{key:'d7', label:'7 дней'}, {key:'d30', label:'30 дней'}, {key:'month', label:'Этот месяц'}];
+var MONTHS_SHORT = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+function anRange(){
+  var to = todayStr();
+  if(state.anPeriod==='d7') return {from:daysAgoStr(6), to:to};
+  if(state.anPeriod==='month') return {from:to.slice(0,8)+'01', to:to};
+  return {from:daysAgoStr(29), to:to};
+}
+function anDays(from, to){
+  var out = [], p = from.split('-');
+  var d = new Date(+p[0], +p[1]-1, +p[2]);
+  for(var i=0;i<400;i++){ var s = localDateStr(d); if(s>to) break; out.push(s); d.setDate(d.getDate()+1); }
+  return out;
+}
+function dayShort(iso){ return parseInt(iso.slice(8),10)+' '+MONTHS_SHORT[parseInt(iso.slice(5,7),10)-1]; }
+function plural(n, one, few, many){
+  var m10 = n%10, m100 = n%100;
+  if(m10===1 && m100!==11) return one;
+  if(m10>=2 && m10<=4 && (m100<12 || m100>14)) return few;
+  return many;
+}
+function zapisi(n){ return n+' '+plural(n,'запись','записи','записей'); }
+// горизонтальные полосы: подпись над полосой, значение справа
+function anBars(rows){
+  var max = 0; rows.forEach(function(r){ if(r.v>max) max = r.v; });
+  return '<div class="an-bars">'+rows.map(function(r){
+    var w = max ? Math.max(r.v/max*100, r.v?2:0) : 0;
+    return '<div class="an-bar'+(r.muted?' muted':'')+'"><div class="an-bar-top"><span class="an-bar-name">'+r.name+'</span><span class="an-bar-val">'+r.label+'</span></div>'+
+      '<div class="an-bar-track"><div class="an-bar-fill" style="width:'+w.toFixed(1)+'%"></div></div></div>';
+  }).join('')+'</div>';
+}
+function renderAnalitika(){
+  var rg = anRange();
+  var days = anDays(rg.from, rg.to);
+  var recs = state.records.filter(function(r){ return r.date>=rg.from && r.date<=rg.to; });
+  var html = '';
+
+  html += '<div class="an-filter">'+AN_PERIODS.map(function(p){
+    return '<button data-anp="'+p.key+'" class="'+(state.anPeriod===p.key?'sel':'')+'">'+p.label+'</button>';
+  }).join('')+'</div>';
+  html += '<div class="an-range">'+fmtDate(rg.from)+' — '+fmtDate(rg.to)+'</div>';
+
+  // по дням
+  var perDay = {}; days.forEach(function(d){ perDay[d] = 0; });
+  recs.forEach(function(r){ if(perDay[r.date]!=null) perDay[r.date]++; });
+  var empty = days.filter(function(d){ return !perDay[d]; });
+
+  html += '<div class="an-stats">';
+  html += '<div class="an-stat hero"><div class="v">'+recs.length+'</div><div class="l">'+plural(recs.length,'запись','записи','записей')+' за период</div></div>';
+  html += '<div class="an-stat"><div class="v">'+empty.length+'<small> из '+days.length+'</small></div><div class="l">'+plural(days.length,'дня','дней','дней')+' без списаний</div></div>';
+  html += '</div>';
+
+  // столбики по дням
+  var maxDay = 0; days.forEach(function(d){ if(perDay[d]>maxDay) maxDay = perDay[d]; });
+  var top = Math.max(maxDay, 1);
+  if(!state.anDay || perDay[state.anDay]==null) state.anDay = days[days.length-1];
+  html += '<section class="an-card"><h3>Записей по дням</h3>';
+  html += '<div class="an-readout" id="anReadout">'+dayReadout(state.anDay, perDay[state.anDay])+'</div>';
+  html += '<div class="an-cols-wrap"><div class="an-grid"><span style="bottom:100%">'+top+'</span><span style="bottom:50%">'+(top>1?Math.round(top/2):'')+'</span></div>';
+  html += '<div class="an-cols'+(days.length>20?' dense':'')+'">';
+  days.forEach(function(d){
+    var v = perDay[d];
+    var h = v ? Math.max(v/top*100, 3) : 0;
+    html += '<button class="an-col'+(d===state.anDay?' sel':'')+(v?'':' zero')+'" data-day="'+d+'" data-v="'+v+'" aria-label="'+dayShort(d)+': '+zapisi(v)+'">'+
+      '<span class="fill" style="height:'+h.toFixed(1)+'%"></span></button>';
+  });
+  html += '</div></div>';
+  var mid = days[Math.floor((days.length-1)/2)];
+  html += '<div class="an-xaxis"><span>'+dayShort(days[0])+'</span>'+(days.length>2?'<span>'+dayShort(mid)+'</span>':'')+'<span>'+dayShort(days[days.length-1])+'</span></div>';
+  html += '<div class="an-legend"><span class="zero-mark"></span> красная черта — день без единой записи</div>';
+  html += '</section>';
+
+  if(!recs.length){
+    html += '<div class="empty">За этот период записей нет</div>';
+    return html;
+  }
+
+  // по статьям
+  var bySt = {};
+  recs.forEach(function(r){ bySt[r.statya] = (bySt[r.statya]||0)+1; });
+  var stRows = Object.keys(bySt).map(function(k){ return {name:esc(k), v:bySt[k], label:String(bySt[k])}; })
+    .sort(function(a,b){ return b.v-a.v; });
+  html += '<section class="an-card"><h3>По статьям</h3>'+anBars(stRows)+'</section>';
+
+  // топ позиций
+  var byItem = {};
+  recs.forEach(function(r){
+    var it = byItem[r.nomenclatureId] || (byItem[r.nomenclatureId] = {n:0, q:0});
+    it.n++; it.q += Number(r.qty)||0;
+  });
+  var itRows = Object.keys(byItem).map(function(id){
+    var nom = findNom(id); var it = byItem[id];
+    return {name:esc(nom?nom.name:'Удалённая позиция'), v:it.n, label:it.n+' '+plural(it.n,'раз','раза','раз')+' · '+numFmt(it.q)+' '+esc(nom?nom.unit:'')};
+  }).sort(function(a,b){ return b.v-a.v; }).slice(0,10);
+  html += '<section class="an-card"><h3>Чаще всего списывают</h3>'+anBars(itRows)+'</section>';
+
+  // кто вносит
+  var byAuthor = {}, lastBy = {};
+  recs.forEach(function(r){ var a = r.author||''; byAuthor[a] = (byAuthor[a]||0)+1; });
+  state.records.forEach(function(r){ if(r.author && (!lastBy[r.author] || r.date>lastBy[r.author])) lastBy[r.author] = r.date; });
+  var people = (state.users||[]).slice();
+  Object.keys(byAuthor).forEach(function(a){ if(a && people.indexOf(a)===-1) people.push(a); });
+  var auRows = people.map(function(a){
+    var n = byAuthor[a]||0;
+    var last = lastBy[a] ? 'последняя '+dayShort(lastBy[a]) : 'ещё не вносил';
+    return {name:esc(a)+'<span class="an-sub"> · '+last+'</span>', v:n, label:String(n)};
+  }).sort(function(a,b){ return b.v-a.v; });
+  if(byAuthor['']) auRows.push({name:'Без автора<span class="an-sub"> · до входа по PIN</span>', v:byAuthor[''], label:String(byAuthor['']), muted:true});
+  html += '<section class="an-card"><h3>Кто вносит</h3>'+anBars(auRows)+'</section>';
+  return html;
+}
+function dayReadout(d, v){
+  return '<b>'+dayShort(d)+'</b> · '+(v ? zapisi(v) : '<span class="warn">ни одной записи</span>');
+}
+function bindAnalitika(){
+  document.querySelectorAll('[data-anp]').forEach(function(b){
+    b.addEventListener('click', function(){ state.anPeriod = b.getAttribute('data-anp'); state.anDay = null; render(); });
+  });
+  document.querySelectorAll('.an-col').forEach(function(b){
+    b.addEventListener('click', function(){
+      state.anDay = b.getAttribute('data-day');
+      document.querySelectorAll('.an-col.sel').forEach(function(x){ x.classList.remove('sel'); });
+      b.classList.add('sel');
+      document.getElementById('anReadout').innerHTML = dayReadout(state.anDay, +b.getAttribute('data-v'));
     });
   });
 }
